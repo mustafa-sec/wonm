@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wonm"
+version = "0.1.0"
+description = "Write-Once Native Memory (WONM): Zero-forgetting continual learning natively inside standard pretrained LLMs and MoEs."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Mustafa Ahmed" }]
+requires-python = ">=3.10"
+dependencies = ["torch>=2.2"]
+
+[project.optional-dependencies]
+bench = ["transformers>=4.48", "datasets", "peft", "numpy", "matplotlib"]
+
+[tool.setuptools]
+py-modules = ["wonm"]
