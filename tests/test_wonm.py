@@ -12,6 +12,7 @@ Exercises `wonm.py` directly on CPU (zero GPU required):
      - Regression: all-(-100) masked labels NaN early-return BEFORE locking any slot
      - SG-WONM surprise-weighted loss & SC-WONM learn_views (is_raw selective gating, per_view_steps)
      - Delta checkpoint save_deltas / load_deltas roundtrip exact output parity & bitwise undo
+     - Regression: BF16 high W_down RMS (0.12) w_scale & FP32 sparse-delta no-underflow + bitwise undo
   2. SparseDeltaMoEWrapper & MoEWONM:
      - nonzero_layer_median & nonzero_moe_median sparse-floor invariants (>95% zeros & all-zero layer)
      - Regression (P0-2): 2-layer MoE step-2 (non-zero delta) exact multi-layer grad diff < 1e-6
@@ -423,13 +424,28 @@ def test_dense_soft_decay_capacity_rollover():
     assert int((ctrl.hub_shield & (ctrl.usage_count > 0)).sum().item()) == 0
 
 
+@pytest.mark.parametrize("scale_by_weight_rms", [True, False])
 @pytest.mark.parametrize("per_layer_norm", [True, False])
 @pytest.mark.parametrize("grad_mag", [1e-5, 1e-10, 0.0, float("nan"), float("inf")])
-def test_dense_clipped_trust_region_under_tiny_zero_and_nonfinite_gradients(per_layer_norm: bool, grad_mag: float):
+def test_dense_clipped_trust_region_under_tiny_zero_and_nonfinite_gradients(
+    scale_by_weight_rms: bool, per_layer_norm: bool, grad_mag: float
+):
     torch.manual_seed(505)
     model = TinyCausalLM(vocab=64, d_model=16, d_ff=32, n_layers=4)
     max_lr = 0.50
-    ctrl = DenseWONM(model, WONMConfig(top_k=8, step_scale=0.40, max_lr=max_lr, per_layer_norm=per_layer_norm))
+    ctrl = DenseWONM(
+        model,
+        WONMConfig(
+            top_k=8,
+            step_scale=0.40,
+            max_lr=max_lr,
+            per_layer_norm=per_layer_norm,
+            scale_by_weight_rms=scale_by_weight_rms,
+        ),
+    )
+    eff_max_lr = max_lr * ctrl.w_scale
+    if not scale_by_weight_rms:
+        assert ctrl.w_scale == 1.0
     down_params = [m.weight for m in ctrl.down_mods]
     before = [p.data.clone() for p in down_params]
 
@@ -447,7 +463,7 @@ def test_dense_clipped_trust_region_under_tiny_zero_and_nonfinite_gradients(per_
         if not math.isfinite(grad_mag) or grad_mag == 0.0:
             assert delta == 0.0
         else:
-            assert delta <= max_lr * grad_mag + 1e-7
+            assert delta <= eff_max_lr * grad_mag + 1e-7
             assert info["clipped"] == 1.0
             assert ctrl.n_clipped_steps == 1
 
@@ -538,6 +554,115 @@ def test_dense_save_and_load_deltas_exact_parity(tmp_path: Path):
     assert c_dst.restore_original_weights() == 24
     for name, param in m_dst.state_dict().items():
         assert torch.equal(param, base_state[name])
+
+
+def test_dense_bf16_high_rms_no_underflow_and_bitwise_undo():
+    """
+    Regression: Synthetic BF16 model with high W_down RMS (~0.12, ~4.8x canonical 0.025)
+    makes real nonzero progress under DenseWONM (both w_scale and FP32 sparse-delta
+    accumulation eliminate BF16 sub-ULP underflow) and restores bitwise exact (0.0e+00).
+    """
+    torch.manual_seed(675)
+    model = TinyCausalLM(vocab=64, d_model=32, d_ff=64, n_layers=4)
+    target_rms = 0.12
+    with torch.no_grad():
+        for layer in model.model.layers:
+            w = layer.mlp.down_proj.weight
+            cur_rms = float(w.float().pow(2).mean().sqrt().item())
+            w.mul_(target_rms / max(cur_rms, 1e-8))
+    model = model.to(torch.bfloat16)
+    orig_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+
+    cfg = WONMConfig(
+        top_k=16,
+        step_scale=0.30,
+        max_lr=0.75,
+        per_layer_norm=True,
+        steps_per_example=4,
+        c_max=1,
+        bg_protect_quantile=0.80,
+        alloc_policy="per_layer",
+        scale_by_weight_rms=True,
+        ref_weight_rms=0.025,
+    )
+    ctrl = DenseWONM(model, cfg)
+    assert abs(ctrl.mean_w_rms - target_rms) < 0.005
+    assert abs(ctrl.w_scale - (target_rms / 0.025)) < 0.25
+
+    # Direct FP32 sparse-delta sub-ULP check: at |w| ~= 0.15 (mid-binade [0.125, 0.25)),
+    # 1 BF16 ULP is 2^-10 ~= 9.77e-4. Four tiny steps of 3.5e-4 each (< 0.5 ULP) round to
+    # zero in naive BF16, but accumulate to 1.4e-3 (> 1 ULP) inside orig_fp32 + delta_fp32.
+    m_sub = TinyCausalLM(vocab=32, d_model=16, d_ff=16, n_layers=1)
+    with torch.no_grad():
+        m_sub.model.layers[0].mlp.down_proj.weight.fill_(0.15)
+    m_sub = m_sub.to(torch.bfloat16)
+    c_sub = DenseWONM(
+        m_sub,
+        WONMConfig(top_k=1, step_scale=1.0, max_lr=1.0, per_layer_norm=True, scale_by_weight_rms=False),
+    )
+    sub_params = [m_sub.model.layers[0].mlp.down_proj.weight]
+    sub_by_layer = {0: torch.tensor([0], dtype=torch.long)}
+    sub_orig = {0: sub_params[0].data[:, [0]].detach().float().clone()}
+    sub_delta = {0: torch.zeros_like(sub_orig[0])}
+    w0_val = float(sub_orig[0][0, 0].item())
+    # Single sub-ULP naive BF16 subtraction rounds back to w0_val unchanged
+    naive_bf16 = sub_params[0].data[:, [0]].clone()
+    for _ in range(4):
+        naive_bf16 = (naive_bf16.float() - 3.5e-4).to(torch.bfloat16)
+    assert torch.equal(naive_bf16, sub_params[0].data[:, [0]])
+    # Four identical sub-ULP steps via FP32 sparse-delta buffer accumulate across steps cleanly
+    for _ in range(4):
+        sub_params[0].grad = torch.zeros_like(sub_params[0])
+        sub_params[0].grad[:, 0] = 3.5e-4
+        c_sub._apply_sparse_step(sub_params, sub_by_layer, orig_fp32=sub_orig, delta_fp32=sub_delta)
+    accum_diff = float((sub_params[0].data[:, 0].float() - w0_val).abs().max().item())
+    assert accum_diff >= 9.0e-4, f"Expected FP32 sparse-delta accumulation across BF16 ULP, got {accum_diff}"
+
+    # End-to-end learn_example and learn_views on high-RMS BF16 model
+    ctrl.calibrate_background([torch.randint(0, 64, (2, 12)) for _ in range(3)])
+
+    inp = torch.randint(0, 64, (1, 12))
+    lbl = inp.clone()
+    lbl[:, :6] = -100
+    info = ctrl.learn_example(inp, lbl, prompt_start=1, prompt_end=6)
+    assert info["n_claimed"] == 16
+    assert info["loss_after"] < info["loss_before"], (
+        f"Expected BF16 high-RMS loss drop, got {info['loss_before']:.4f} -> {info['loss_after']:.4f}"
+    )
+
+    max_claimed_delta = 0.0
+    for li, mod in enumerate(ctrl.down_mods):
+        orig_w = orig_state[f"model.layers.{li}.mlp.down_proj.weight"]
+        claimed = ctrl.usage_count[li] > 0
+        assert int(((mod.weight.data != orig_w).any(dim=0) & ~claimed).sum().item()) == 0
+        max_claimed_delta = max(
+            max_claimed_delta,
+            float((mod.weight.data[:, claimed].float() - orig_w[:, claimed].float()).abs().max().item()),
+        )
+    assert max_claimed_delta > 1e-3, f"Expected real BF16 weight update (>1e-3), got {max_claimed_delta}"
+
+    # Multi-view BF16 update also converges with zero underflow
+    v1 = torch.randint(0, 64, (1, 12))
+    l1 = v1.clone()
+    l1[:, :6] = -100
+    v2 = torch.randint(0, 64, (1, 12))
+    l2 = v2.clone()
+    l2[:, :6] = -100
+    info_v = ctrl.learn_views([(v1, l1, 1, 6, False), (v2, l2, 1, 6, False)], per_view_steps=True)
+    assert info_v["n_claimed"] == 16
+    assert info_v["loss_after"] < info_v["loss_before"]
+
+    # Non-down_proj weights remain bit-for-bit untouched
+    for name, param in model.state_dict().items():
+        if "down_proj.weight" not in name:
+            assert torch.equal(param, orig_state[name])
+
+    # Exact bitwise undo restores EVERY BF16 parameter with max|dW| == 0.0
+    n_restored = ctrl.restore_original_weights()
+    assert n_restored == 32
+    for name, param in model.state_dict().items():
+        assert torch.equal(param, orig_state[name]), f"Bitwise undo mismatch on {name}"
+        assert float((param.float() - orig_state[name].float()).abs().max().item()) == 0.0
 
 
 # ---------------------------------------------------------------------------

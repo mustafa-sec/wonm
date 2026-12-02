@@ -6,6 +6,7 @@ authors:
   - family-names: "Ahmed"
     given-names: "Mustafa"
     affiliation: "Independent Researcher"
+    orcid: "https://orcid.org/0009-0006-7874-8328"
 version: "0.2.0"
 date-released: "2026-12-02"
 license: "MIT"
@@ -26,6 +27,7 @@ preferred-citation:
     - family-names: "Ahmed"
       given-names: "Mustafa"
       affiliation: "Independent Researcher"
+      orcid: "https://orcid.org/0009-0006-7874-8328"
   title: "You Don't Need Memory Layers: Zero-Forgetting Continual Learning in Standard Pretrained LLMs and MoEs via Write-Once Native Memory"
   year: 2026
   url: "https://github.com/mustafa-sec/wonm"

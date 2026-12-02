@@ -1,0 +1,33 @@
+{
+  "title": "You Don't Need Memory Layers: Zero-Forgetting Continual Learning in Standard Pretrained LLMs and MoEs via Write-Once Native Memory",
+  "upload_type": "software",
+  "description": "Write-Once Native Memory (WONM) is a drop-in, zero-replay, zero-extra-parameter continual learning algorithm that updates frozen-key feed-forward W_down columns natively inside off-the-shelf pretrained LLMs and fine-grained Mixture-of-Experts checkpoints. Combining Online Stream-IDF specificity, background hub shielding, write-once slot locking with soft rollover, clipped weight-RMS-relative FP32-accumulated sparse SGD, and zero-gradient-buffer Sparse-Delta Folding for 30B+ MoEs, WONM validates a Memory Capacity Law across 1,000 sequential facts on stock Qwen3-4B (78.0% to 83.1% New F1, -4.0% Known forgetting at k=64, 93.8% GSM8K), holds 86.0 +/- 0.04% New F1 at -2.9 +/- 0.5% forgetting across 3 stream permutations, dominates mini-batch LoRA, L2-SP, LiT, and dense null-space projection in a 34-run red-team audit, beats SEAL-LoRA across 4 models and 2 families on raw document assimilation and latent 2-hop composition (up to 60.0% direct 2-hop accuracy), and reaches 62.5% unseen pass rate on 24 zero-leakage executable Python SDKs across both Qwen3-4B and Llama-family SmolLM2-1.7B while all four LoRA configurations score 0.0% Early-12.",
+  "creators": [
+    {
+      "name": "Ahmed, Mustafa",
+      "affiliation": "Independent Researcher",
+      "orcid": "0009-0006-7874-8328"
+    }
+  ],
+  "license": "MIT",
+  "access_right": "open",
+  "language": "eng",
+  "keywords": [
+    "continual learning",
+    "catastrophic forgetting",
+    "large language models",
+    "mixture of experts",
+    "sparse memory finetuning",
+    "key-value memory",
+    "feed-forward networks",
+    "trust-region sparse SGD",
+    "pytorch"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/mustafa-sec/wonm",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

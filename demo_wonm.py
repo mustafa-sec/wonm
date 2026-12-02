@@ -372,11 +372,22 @@ def run_hf_demo(args: argparse.Namespace) -> int:
     if tok.pad_token_id is None:
         tok.pad_token_id = tok.eos_token_id
 
-    # Compatible across transformers 4.48+ and 5.x
-    try:
-        model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=dtype).to(device)
-    except TypeError:
-        model = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype).to(device)
+    # Compatible across transformers 4.48+ and 5.x (disable custom kernels on Windows without triton)
+    model = None
+    last_err: Optional[Exception] = None
+    for load_kwargs in (
+        {"torch_dtype": dtype, "use_kernels": False},
+        {"dtype": dtype, "use_kernels": False},
+        {"torch_dtype": dtype},
+        {"dtype": dtype},
+    ):
+        try:
+            model = AutoModelForCausalLM.from_pretrained(args.model, **load_kwargs).to(device)
+            break
+        except TypeError as exc:
+            last_err = exc
+    if model is None:
+        raise last_err if last_err is not None else RuntimeError(f"Failed to load model: {args.model}")
     model.eval()
 
     cfg = WONMConfig(

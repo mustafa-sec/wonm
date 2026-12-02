@@ -22,12 +22,11 @@ Fixes three critical flaws in naive code-continual-learning evaluations:
 Self-test on CPU (verifies 24/24 train & eval harnesses + zero prompt leakage):
   python3 wonm_code_skill_v2.py --self-test
 
-Run on GPU (Windows RTX 3060 12GB or DGX Spark):
+Run on GPU:
   python3 wonm_code_skill_v2.py --model Qwen/Qwen3-4B --workdir <dir>
 """
 from __future__ import annotations
 
-from pathlib import Path
 import argparse
 import gc
 import json
@@ -37,6 +36,7 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
 
@@ -1500,6 +1500,10 @@ def run_gpu_benchmark(args) -> None:
             p.requires_grad_(False)
         downs = [model.model.layers[li].mlp.down_proj for li in range(n_layers)]
         layer_w_rms = [float(dp.weight.detach().float().pow(2).mean().sqrt().clamp_min(1e-4).item()) for dp in downs]
+        mean_w_rms = sum(layer_w_rms) / max(1, len(layer_w_rms))
+        # Scale-invariant trust-region multiplier relative to canonical W_down RMS (~0.025)
+        w_scale = mean_w_rms / 0.025
+        max_lr_eff = max(max_lr, 4.0 * w_scale)
         for dp in downs:
             dp.weight.requires_grad_(True)
 
@@ -1569,7 +1573,10 @@ def run_gpu_benchmark(args) -> None:
                 stream_e2_sum += act_e2
 
                 # Clipped trust-region gradient steps over the SDK's (doc, worked example) pair
+                # Accumulate sparse updates in FP32 to eliminate BF16 sub-ULP underflow across architectures
                 active_layers = sorted(selected.keys())
+                orig_fp32 = {li: downs[li].weight[:, selected[li]].detach().float().clone() for li in active_layers}
+                delta_fp32 = {li: torch.zeros_like(orig_fp32[li]) for li in active_layers}
                 model.train()
                 for st in range(steps):
                     for dp in downs:
@@ -1594,10 +1601,10 @@ def run_gpu_benchmark(args) -> None:
                                 g = downs[li].weight.grad[:, cols].float()
                                 gn = g.norm().item()
                                 if math.isfinite(gn) and gn > 1e-12:
-                                    # Match WONM v2 layer_w_rms scaled trust-region clip
                                     target_step = per_l_bud * (layer_w_rms[li] / 0.025)
-                                    lr_eff = min(max_lr, target_step / gn)
-                                    downs[li].weight[:, cols] -= (lr_eff * g).to(downs[li].weight.dtype)
+                                    lr_eff = min(max_lr_eff, target_step / gn)
+                                    delta_fp32[li] -= lr_eff * g
+                                    downs[li].weight[:, cols] = (orig_fp32[li] + delta_fp32[li]).to(downs[li].weight.dtype)
                         else:
                             sq = 0.0
                             for li in active_layers:
@@ -1606,11 +1613,13 @@ def run_gpu_benchmark(args) -> None:
                                 sq += float((g * g).sum().item())
                             gn = math.sqrt(sq)
                             if math.isfinite(gn) and gn > 1e-12:
-                                lr_eff = min(max_lr, scale / gn)
+                                target_step = scale * w_scale
+                                lr_eff = min(max_lr_eff, target_step / gn)
                                 for li in active_layers:
                                     cols = selected[li]
                                     g = downs[li].weight.grad[:, cols].float()
-                                    downs[li].weight[:, cols] -= (lr_eff * g).to(downs[li].weight.dtype)
+                                    delta_fp32[li] -= lr_eff * g
+                                    downs[li].weight[:, cols] = (orig_fp32[li] + delta_fp32[li]).to(downs[li].weight.dtype)
                     if step_loss <= stop_loss:
                         break
         finally:

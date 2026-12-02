@@ -64,6 +64,8 @@ class WONMConfig:
     mid_band_range: tuple[float, float] = (0.25, 0.80)  # Fractional layer depth for 'mid_band'
     token_scope: str = "full"          # 'full' | 'prompt' (use only prompt tokens for key selection)
     surprise_gate: bool = False        # SG-WONM: ReLU(nll_t - median(nll)) token-weighted loss for raw documents
+    scale_by_weight_rms: bool = True   # Scale trust-region step and max_lr by mean(W_down RMS) / ref_weight_rms
+    ref_weight_rms: float = 0.025      # Canonical reference W_down RMS (e.g., Qwen3-4B ~= 0.025 -> w_scale ~= 1.0)
 
 
 def nonzero_layer_median(bg_e2: torch.Tensor, min_val: float = 1e-8, fallback: float = 1e-6) -> torch.Tensor:
@@ -296,10 +298,18 @@ class DenseWONM:
             list(range(l_lo, l_hi)) if self.cfg.alloc_policy == "mid_band" else list(range(self.n_layers))
         )
 
-        # Relative per-layer weight RMS (mean-normalized to 1.0) for per_layer_norm budgeting
-        raw_rms = [float(m.weight.detach().float().pow(2).mean().sqrt().item()) for m in self.down_mods]
-        mean_rms = sum(raw_rms) / max(1, len(raw_rms))
-        self.layer_w_rms = [r / max(1e-8, mean_rms) for r in raw_rms]
+        # Weight-RMS statistics: mean W_down RMS, mean-normalized per-layer RMS, and global scale multiplier
+        raw_rms = [
+            float(m.weight.detach().float().pow(2).mean().sqrt().clamp(min=1e-6).item())
+            for m in self.down_mods
+        ]
+        self.mean_w_rms = sum(raw_rms) / max(1, len(raw_rms))
+        self.layer_w_rms = [r / max(1e-8, self.mean_w_rms) for r in raw_rms]
+        self.w_scale = (
+            (self.mean_w_rms / max(1e-8, float(self.cfg.ref_weight_rms)))
+            if self.cfg.scale_by_weight_rms
+            else 1.0
+        )
 
         # Lightweight online memory state (~1.4 MB per 350K slots)
         self.bg_e2 = torch.zeros((self.n_layers, self.d_ff), dtype=torch.float32, device=self.device)
@@ -438,14 +448,23 @@ class DenseWONM:
         return out.loss, None
 
     @torch.no_grad()
-    def _apply_sparse_step(self, down_params: list[nn.Parameter], by_layer: dict[int, torch.Tensor]) -> dict[str, float]:
-        """Clipped Trust-Region Sparse SGD (global or per-layer RMS-scaled) with finite-gradient guard."""
+    def _apply_sparse_step(
+        self,
+        down_params: list[nn.Parameter],
+        by_layer: dict[int, torch.Tensor],
+        orig_fp32: Optional[dict[int, torch.Tensor]] = None,
+        delta_fp32: Optional[dict[int, torch.Tensor]] = None,
+    ) -> dict[str, float]:
+        """Clipped Trust-Region Sparse SGD (global or per-layer RMS-scaled) with FP32 sparse accumulation."""
         if not by_layer:
             return {"gnorm": 0.0, "clipped": 0.0}
 
+        eff_step_scale = self.cfg.step_scale * self.w_scale
+        eff_max_lr = self.cfg.max_lr * self.w_scale
+
         if self.cfg.per_layer_norm:
             n_active_l = len(by_layer)
-            per_l_budget = self.cfg.step_scale / math.sqrt(max(1, n_active_l))
+            per_l_budget = eff_step_scale / math.sqrt(max(1, n_active_l))
             tot_norm2 = 0.0
             clipped_any = 0.0
             for li, cols in by_layer.items():
@@ -462,10 +481,16 @@ class DenseWONM:
                 tot_norm2 += gn
                 l_bud = per_l_budget * self.layer_w_rms[li]
                 raw_sc = l_bud / gn_sqrt
-                sc = min(self.cfg.max_lr, raw_sc)
-                if raw_sc > self.cfg.max_lr:
+                sc = min(eff_max_lr, raw_sc)
+                if raw_sc > eff_max_lr:
                     clipped_any = 1.0
-                down_params[li].data[:, cols] -= (sc * g).to(down_params[li].dtype)
+                if orig_fp32 is not None and delta_fp32 is not None:
+                    delta_fp32[li] -= sc * g
+                    down_params[li].data[:, cols] = (orig_fp32[li] + delta_fp32[li]).to(down_params[li].dtype)
+                else:
+                    down_params[li].data[:, cols] = (
+                        down_params[li].data[:, cols].float() - sc * g
+                    ).to(down_params[li].dtype)
             if clipped_any > 0.0:
                 self.n_clipped_steps += 1
             return {"gnorm": math.sqrt(tot_norm2), "clipped": clipped_any}
@@ -482,9 +507,9 @@ class DenseWONM:
         gnorm = math.sqrt(norm2) if math.isfinite(norm2) and norm2 >= 0.0 else float("nan")
         if not math.isfinite(gnorm) or gnorm <= 1e-12:
             return {"gnorm": 0.0, "clipped": 1.0}
-        raw_sc = self.cfg.step_scale / gnorm
-        sc = min(self.cfg.max_lr, raw_sc)
-        clipped = 1.0 if raw_sc > self.cfg.max_lr else 0.0
+        raw_sc = eff_step_scale / gnorm
+        sc = min(eff_max_lr, raw_sc)
+        clipped = 1.0 if raw_sc > eff_max_lr else 0.0
         if clipped > 0.0:
             self.n_clipped_steps += 1
         for li, cols in by_layer.items():
@@ -492,7 +517,13 @@ class DenseWONM:
             if grad_full is None:
                 continue
             g = grad_full[:, cols].float()
-            down_params[li].data[:, cols] -= (sc * g).to(down_params[li].dtype)
+            if orig_fp32 is not None and delta_fp32 is not None:
+                delta_fp32[li] -= sc * g
+                down_params[li].data[:, cols] = (orig_fp32[li] + delta_fp32[li]).to(down_params[li].dtype)
+            else:
+                down_params[li].data[:, cols] = (
+                    down_params[li].data[:, cols].float() - sc * g
+                ).to(down_params[li].dtype)
         return {"gnorm": gnorm, "clipped": clipped}
 
     def _record_and_lock(
@@ -566,6 +597,13 @@ class DenseWONM:
             by_layer = self._select_slots(cur_e2)
             self._record_and_lock(down_params, cur_e2, by_layer)
 
+            # Accumulate multi-step sparse updates in FP32 to prevent BF16/FP16 sub-ULP underflow
+            orig_fp32 = {
+                li: down_params[li].data[:, cols].detach().float().clone()
+                for li, cols in by_layer.items()
+            }
+            delta_fp32 = {li: torch.zeros_like(buf) for li, buf in orig_fp32.items()}
+
             # 3. Take Clipped Trust-Region Sparse SGD steps ONLY on claimed columns
             self.model.train()
             clipped_count = 0
@@ -579,7 +617,9 @@ class DenseWONM:
                 if st > 1 and loss_val < self.cfg.stop_loss:
                     break
                 loss.backward()
-                step_info = self._apply_sparse_step(down_params, by_layer)
+                step_info = self._apply_sparse_step(
+                    down_params, by_layer, orig_fp32=orig_fp32, delta_fp32=delta_fp32
+                )
                 clipped_count += int(step_info["clipped"])
 
             self.model.eval()
@@ -683,6 +723,13 @@ class DenseWONM:
             by_layer = self._select_slots(cur_e2)
             self._record_and_lock(down_params, cur_e2, by_layer)
 
+            # Accumulate multi-view sparse updates in FP32 to prevent BF16/FP16 sub-ULP underflow
+            orig_fp32 = {
+                li: down_params[li].data[:, cols].detach().float().clone()
+                for li, cols in by_layer.items()
+            }
+            delta_fp32 = {li: torch.zeros_like(buf) for li, buf in orig_fp32.items()}
+
             # 2. Optimize all views into the shared slot bundle
             self.model.train()
             clipped_count = 0
@@ -700,7 +747,9 @@ class DenseWONM:
                         if st > 1 and lv < self.cfg.stop_loss:
                             continue
                         loss_v.backward()
-                        step_info = self._apply_sparse_step(down_params, by_layer)
+                        step_info = self._apply_sparse_step(
+                            down_params, by_layer, orig_fp32=orig_fp32, delta_fp32=delta_fp32
+                        )
                         clipped_count += int(step_info["clipped"])
             else:
                 for st in range(1, self.cfg.steps_per_example + 1):
@@ -729,7 +778,9 @@ class DenseWONM:
                         valid_views += 1
                     if valid_views == 0:
                         break
-                    step_info = self._apply_sparse_step(down_params, by_layer)
+                    step_info = self._apply_sparse_step(
+                        down_params, by_layer, orig_fp32=orig_fp32, delta_fp32=delta_fp32
+                    )
                     clipped_count += int(step_info["clipped"])
 
             self.model.eval()

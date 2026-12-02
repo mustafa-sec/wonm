@@ -2,7 +2,7 @@
 
 **Author:** Mustafa Ahmed *(Independent Researcher)*  
 **License:** MIT  
-**Status:** Release Candidate v0.2.0 (Core Dense, 1,000-Fact Horizon, 4-Model Doc/2-Hop, Red-Team, and 3-Seed Verification Complete. 30B/26B MoE and 24-SDK Code Runs In Progress.)
+**Status:** Release Candidate v0.2.0 (Core Dense, 1,000-Fact Horizon, 4-Model Doc/2-Hop, Red-Team, 3-Seed Verification, and 2-Family 24-SDK Executable Coding Complete. 30B/26B MoE Runs In Progress.)
 
 > **Premise:** Sparse Memory Finetuning (`arXiv:2510.15103`) and its 2026 follow-ups (`arXiv:2604.05248`, `arXiv:2605.03229`) required pretraining or retrofitting custom Product-Key Memory (PKM) layers to stop catastrophic forgetting. **WONM shows standard pretrained SwiGLU, GeGLU, and ReLU^2 LLMs and MoEs already function as multi-million-slot sparse memory banks**, enabling near-zero-forgetting continual learning, raw-document assimilation, and latent 2-hop composition natively inside existing `W_down` columns with **zero architectural changes, zero extra inference parameters, and zero data replay**.
 
@@ -163,7 +163,32 @@ Across 34 runs (17 configurations per mode) on zero-overlap paraphrased QA (`mea
 
 ---
 
-## 5. `N=100` Causal Ablations and Cross-Format Transfer (`Qwen/Qwen3-4B`)
+## 5. Zero-Leakage Executable Python SDK Continual Learning (24 SDKs, 2 Model Families)
+
+Streaming 24 synthetic Python SDKs sequentially (API documentation plus one worked example `Task A`, tested on unseen `Task B` inside an isolated Python subprocess with zero replay and zero API identifiers in prompts, `results/code_skill_v2_*.json`) across `Qwen/Qwen3-4B` and Llama-family `SmolLM2-1.7B-Instruct`:
+
+| Model (Family) | Method (`N = 24` SDKs) | Unseen Pass (`E12 / L12`) | SeenEx Pass | HumanEval-40 (`Ret.`) | MMLU-285 | Exact WT KL |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `Qwen3-4B` (Qwen) | Base Model | `12.5%` (`0.0 / 25.0`) | `4.2%` | `77.5%` (`100.0%`) | `74.4%` | `0.00000` |
+| `Qwen3-4B` (Qwen) | Best LoRA (`bsz=1, 1e-4`) | `20.8%` (`0.0 / 41.7`) | `33.3%` | `60.0%` (`71.0%`) | `63.9%` | `0.15602` |
+| `Qwen3-4B` (Qwen) | LoRA (`mb=4, 2e-4`) | `16.7%` (`0.0 / 33.3`) | `41.7%` | `70.0%` (`80.6%`) | `69.5%` | `0.22459` |
+| `Qwen3-4B` (Qwen) | Random Write-Once (`k=1024`) | `0.0%` (`0.0 / 0.0`) | `0.0%` | `47.5%` (`51.6%`) | `74.4%` | `0.00343` |
+| `Qwen3-4B` (Qwen) | **WONM Global (`s=0.35`)** | `54.2%` (`50.0 / 58.3`) | `79.2%` | **`80.0%` (`100.0%`)** | **`74.4%`** | `0.00146` |
+| `Qwen3-4B` (Qwen) | **WONM Global (`s=0.50`)** | **`62.5%` (`75.0 / 50.0`)** | `79.2%` | `72.5%` (`90.3%`) | **`74.4%`** | `0.00168` |
+| `Qwen3-4B` (Qwen) | **WONM Per-Layer (`p, s=0.35`)** | `54.2%` (`58.3 / 50.0`) | **`87.5%`** | `77.5%` (`93.5%`) | `74.0%` | **`0.00145`** |
+| `SmolLM2-1.7B` (Llama) | Base Model | `4.2%` (`0.0 / 8.3`) | `4.2%` | `57.5%` (`100.0%`) | `45.6%` | `0.00000` |
+| `SmolLM2-1.7B` (Llama) | Best LoRA (`mb=4, 2e-4`) | `12.5%` (`0.0 / 25.0`) | `20.8%` | `35.0%` (`56.5%`) | `43.9%` | `0.05424` |
+| `SmolLM2-1.7B` (Llama) | Random Write-Once (`k=1024`) | `8.3%` (`0.0 / 16.7`) | `16.7%` | `50.0%` (`87.0%`) | `46.3%` | `0.00318` |
+| `SmolLM2-1.7B` (Llama) | **WONM Global (`s=0.50`)** | **`62.5%` (`66.7 / 58.3`)** | `91.7%` | **`52.5%` (`91.3%`)** | **`46.0%`** | `0.00322` |
+| `SmolLM2-1.7B` (Llama) | **WONM Per-Layer (`p, s=0.35`)** | `45.8%` (`41.7 / 50.0`) | **`95.8%`** | `50.0%` (`87.0%`) | `45.3%` | **`0.00258`** |
+
+Scaling sparse step budgets relative to layer `W_down` RMS and accumulating sparse deltas in FP32 prevents BF16 sub-ULP underflow across the `4.5x` weight-scale gap between `Qwen3-4B` (`RMS = 0.025`) and `SmolLM2-1.7B` (`RMS = 0.113`), unlocking identical **62.5% unseen executable pass rates** on both model families with zero per-model tuning while all four LoRA baselines score **0.0% Early-12**.
+
+![WONM 2-Family Executable Python SDK Continual Learning](figures/fig8_wonm_code_skill.png)
+
+---
+
+## 6. `N=100` Causal Ablations and Cross-Format Transfer (`Qwen/Qwen3-4B`)
 
 ![WONM Stability-Plasticity Pareto on Qwen3-4B](figures/fig1_wonm_pareto_100facts.png)
 
@@ -173,21 +198,21 @@ Across 34 runs (17 configurations per mode) on zero-overlap paraphrased QA (`mea
 
 ## Verification Roadmap
 
-- [x] CPU mathematical, edge-case, checkpoint roundtrip, and multi-layer exact MoE gradient verification (`tests/test_wonm.py`: 28/28 tests passing, `< 1e-6` multi-layer step-2 grad diff in `out_in` and `in_out`)
+- [x] CPU mathematical, edge-case, checkpoint roundtrip, and multi-layer exact MoE gradient verification (`tests/test_wonm.py`: 39/39 tests passing, `< 1e-6` multi-layer step-2 grad diff in `out_in` and `in_out`)
 - [x] 60-second standalone demo (`demo_wonm.py --cpu-smoke` and `--model Qwen/Qwen3-4B`)
 - [x] 1,000-fact zero-replay horizon, Memory Capacity Law, and Horizon Fix on `Qwen/Qwen3-4B` (`results/v4_horizon1000_*`, `v5_capacity_law_1000_*`, `v6_horizon_fix_*`)
 - [x] 3-seed statistical variance suite on `Qwen/Qwen3-4B` (`results/multiseed_3x_qwen_qwen3-4b.json`)
 - [x] Raw Document-to-QA (`SG-WONM` / `SC-WONM` vs. `SEAL-LoRA`) and Latent 2-Hop Composition across 4 models and 2 families (`Qwen2.5-0.5B`, `SmolLM2-1.7B`, `Qwen3-1.7B`, `Qwen3-4B`)
 - [x] 34-run Red-Team Audit (`results/redteam_audit_qwen_qwen3-4b_n100_s42.json`): mini-batch LoRA, L2-SP, LiT (`arXiv:2611.41224`), dense null-space, zero-overlap paraphrase QA, and raw Wikipedia Document-to-QA
 - [x] 24/24 zero-leakage synthetic Python SDK benchmark harness self-test (`benchmarks/wonm_code_skill_v2.py --self-test`)
+- [x] Executable 24-SDK continual Python coding evaluation across 2 families (`results/code_skill_v2_qwen_qwen3-4b.json`, `results/code_skill_v2_huggingfacetb_smollm2-1.7b-instruct.json`)
 - [ ] Multi-family MoE scaling (`Qwen3-30B-A3B` 4.72M slots and `Gemma-4-26B-A4B` 2.70M slots via `benchmarks/wonm_moe_v2.py`)
-- [ ] Executable 24-SDK continual Python coding evaluation (`benchmarks/wonm_code_skill_v2.py`)
 
 ## Repository Layout
 
 - `wonm.py`: Standalone drop-in PyTorch library (`DenseWONM`, `MoEWONM`, `WONMConfig`, `SparseDeltaMoEWrapper`, `inspect_expert_layout`, `nonzero_layer_median`, `nonzero_moe_median`, `compute_surprise_weighted_loss`).
 - `demo_wonm.py`: 60-second live continual learning and bitwise undo demo (`--cpu-smoke` and `--model <hf-id>`).
-- `tests/test_wonm.py`: Comprehensive CPU pytest suite (28 tests across dense and fused-3D MoE layouts).
+- `tests/test_wonm.py`: Comprehensive CPU pytest suite (39 tests across dense and fused-3D MoE layouts).
 - `scripts/sanitize_check.py`: Automated pre-publish hygiene and style scanner (wired into GitHub Actions CI).
 - `paper/main.tex` and `paper/references.bib`: Zenodo-ready LaTeX preprint and bibliography.
 - `benchmarks/`: Horizon, capacity-law, horizon-fix, multiseed, document/2-hop, red-team, MoE v2, and 24-SDK code-skill evaluation scripts.

@@ -548,6 +548,109 @@ def fig7_redteam_audit():
     save_both(fig, "fig7_wonm_redteam_audit")
 
 
+def fig8_code_skill():
+    p_qwen = os.path.join(RES_DIR, "code_skill_v2_qwen_qwen3-4b.json")
+    p_smol = os.path.join(RES_DIR, "code_skill_v2_huggingfacetb_smollm2-1.7b-instruct.json")
+    if not (os.path.exists(p_qwen) and os.path.exists(p_smol)):
+        print("Skipping fig8_code_skill (waiting for both 2-family code_skill_v2 JSONs)")
+        return
+
+    dq = json.load(open(p_qwen))
+    ds = json.load(open(p_smol))
+    rq = {r["name"]: r for r in dq["runs"]}
+    rs = {r["name"]: r for r in ds["runs"]}
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.8))
+
+    # Left Panel: Unseen Executable SDK Pass (Task B) & Early-12 Across 2 Families
+    models = ["Qwen3-4B\n(Qwen Family)", "SmolLM2-1.7B\n(Llama Family)"]
+    x = np.arange(len(models))
+    w = 0.175
+    sep = 0.20
+
+    best_lora_q = max((r for r in dq["runs"] if r["kind"] == "lora"), key=lambda r: r["sdk_unseen_pct"])
+    best_lora_s = max((r for r in ds["runs"] if r["kind"] == "lora"), key=lambda r: r["sdk_unseen_pct"])
+
+    base_u = [dq["base"]["sdk_unseen_pct"], ds["base"]["sdk_unseen_pct"]]
+    base_e = [dq["base"]["sdk_unseen_e12_pct"], ds["base"]["sdk_unseen_e12_pct"]]
+    lora_u = [best_lora_q["sdk_unseen_pct"], best_lora_s["sdk_unseen_pct"]]
+    lora_e = [best_lora_q["sdk_unseen_e12_pct"], best_lora_s["sdk_unseen_e12_pct"]]
+    rand_u = [rq["rand_wo_k1024"]["sdk_unseen_pct"], rs["rand_wo_k1024"]["sdk_unseen_pct"]]
+    rand_e = [rq["rand_wo_k1024"]["sdk_unseen_e12_pct"], rs["rand_wo_k1024"]["sdk_unseen_e12_pct"]]
+    wonm_u = [rq["wonm_global_s050"]["sdk_unseen_pct"], rs["wonm_global_s050"]["sdk_unseen_pct"]]
+    wonm_e = [rq["wonm_global_s050"]["sdk_unseen_e12_pct"], rs["wonm_global_s050"]["sdk_unseen_e12_pct"]]
+
+    b1 = ax1.bar(x - 1.5 * sep, base_u, w, color="#868e96", edgecolor="#222", lw=0.8, label="Base Model")
+    b2 = ax1.bar(x - 0.5 * sep, lora_u, w, color="#e03131", edgecolor="#222", lw=0.8, label="Best LoRA (All 4 Early-12 = 0%)")
+    b3 = ax1.bar(x + 0.5 * sep, rand_u, w, color="#9c36b5", edgecolor="#222", lw=0.8, label="Random Write-Once (k=1024)")
+    b4 = ax1.bar(x + 1.5 * sep, wonm_u, w, color="#2b8a3e", edgecolor="#222", lw=0.8, label="WONM Global (s=0.50, k=1024)")
+
+    series = [
+        (b1, base_u, base_e, "#495057"),
+        (b2, lora_u, lora_e, "#c92a2a"),
+        (b3, rand_u, rand_e, "#862e9c"),
+        (b4, wonm_u, wonm_e, "#2b8a3e"),
+    ]
+    for bars, u_vals, e_vals, col in series:
+        for bar, u, e in zip(bars, u_vals, e_vals):
+            ax1.text(
+                bar.get_x() + bar.get_width() / 2,
+                u + 1.3,
+                f"{u:.1f}%\nE12:{e:.0f}%",
+                ha="center", va="bottom", fontsize=7.2, fontweight="bold", color=col,
+            )
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(models, fontsize=9.2)
+    ax1.set_ylim(0, 88)
+    ax1.set_ylabel("Unseen Executable SDK Pass Rate (%)")
+    ax1.set_title("Zero-Leakage Executable Python SDKs (N=24)\nWONM Hits 62.5% Unseen on Both Families (LoRA E12 = 0%)", fontsize=9.4)
+    ax1.legend(loc="upper center", ncol=2, fontsize=7.2, framealpha=0.95)
+
+    # Right Panel: HumanEval-40 Known Retention (%) vs Exact WikiText KL (log scale)
+    pts = [
+        # (kl, ret, unseen, label, color, marker, size, (dx, dy), ha)
+        (rq["wonm_global_s035"]["wt_kl"], rq["wonm_global_s035"]["humaneval_known_ret_pct"],
+         rq["wonm_global_s035"]["sdk_unseen_pct"], "Qwen3-4B WONM s=0.35\n(54.2% Unseen, 100% Ret)", "#2b8a3e", "o", 125, (14, 8), "left"),
+        (rs["wonm_global_s050"]["wt_kl"], rs["wonm_global_s050"]["humaneval_known_ret_pct"],
+         rs["wonm_global_s050"]["sdk_unseen_pct"], "SmolLM2 WONM s=0.50\n(62.5% Unseen, 91.3% Ret)", "#1971c2", "D", 115, (16, 12), "left"),
+        (rs["wonm_perlayer_p_s035"]["wt_kl"], rs["wonm_perlayer_p_s035"]["humaneval_known_ret_pct"],
+         rs["wonm_perlayer_p_s035"]["sdk_unseen_pct"], "SmolLM2 WONM Per-Layer\n(95.8% SeenEx, 87.0% Ret)", "#1098ad", "D", 95, (28, -14), "left"),
+        (rq["wonm_global_s050"]["wt_kl"], rq["wonm_global_s050"]["humaneval_known_ret_pct"],
+         rq["wonm_global_s050"]["sdk_unseen_pct"], "Qwen3-4B WONM s=0.50\n(62.5% Unseen, 90.3% Ret)", "#087f5b", "o", 130, (2, -56), "left"),
+        (rq["rand_wo_k1024"]["wt_kl"], rq["rand_wo_k1024"]["humaneval_known_ret_pct"],
+         rq["rand_wo_k1024"]["sdk_unseen_pct"], "Qwen3-4B Rand-WO\n(0% Unseen, 51.6% Ret)", "#9c36b5", "X", 105, (14, 4), "left"),
+        (rq["lora_bsz1_5e-5"]["wt_kl"], rq["lora_bsz1_5e-5"]["humaneval_known_ret_pct"],
+         rq["lora_bsz1_5e-5"]["sdk_unseen_pct"], "Qwen3-4B LoRA 5e-5\n(16.7% Unseen)", "#f08c00", "s", 85, (-10, 8), "right"),
+        (rq["lora_bsz1_1e-4"]["wt_kl"], rq["lora_bsz1_1e-4"]["humaneval_known_ret_pct"],
+         rq["lora_bsz1_1e-4"]["sdk_unseen_pct"], "Qwen3-4B Best LoRA\n(20.8% Unseen, 71% Ret)", "#e03131", "s", 100, (-10, -22), "right"),
+        (rq["lora_mb4_2e-4"]["wt_kl"], rq["lora_mb4_2e-4"]["humaneval_known_ret_pct"],
+         rq["lora_mb4_2e-4"]["sdk_unseen_pct"], "Qwen3-4B LoRA mb4\n(16.7% Unseen)", "#a61e4d", "s", 90, (-10, 6), "right"),
+        (rs["lora_mb4_2e-4"]["wt_kl"], rs["lora_mb4_2e-4"]["humaneval_known_ret_pct"],
+         rs["lora_mb4_2e-4"]["sdk_unseen_pct"], "SmolLM2 Best LoRA\n(12.5% Unseen, 56.5% Ret)", "#c92a2a", "v", 105, (10, -6), "left"),
+    ]
+
+    for kl, ret, _, lbl, col, mk, sz, (dx, dy), ha in pts:
+        ax2.scatter(kl, ret, c=col, marker=mk, s=sz, edgecolors="#111", linewidths=0.85, zorder=5)
+        fw = "bold" if "WONM" in lbl else "normal"
+        ap = dict(arrowstyle="-", color=col, lw=0.75, alpha=0.7)
+        ax2.annotate(
+            lbl, (kl, ret), xytext=(dx, dy), textcoords="offset points",
+            fontsize=6.7, fontweight=fw, color=col, ha=ha, va="center", arrowprops=ap,
+        )
+
+    ax2.set_xscale("log")
+    ax2.set_xlim(0.0009, 0.55)
+    ax2.set_ylim(44, 110)
+    ax2.axhline(100.0, color="#2b8a3e", ls="--", lw=0.8, alpha=0.45)
+    ax2.set_xlabel("Exact Full-Vocabulary WikiText KL (log scale)  [Lower is Better]")
+    ax2.set_ylabel("HumanEval-40 Known Retention (%)  [Higher is Better]")
+    ax2.set_title("General Coding Retention vs Exact Distributional Drift\nWONM Cuts KL 17x-155x While Holding 90%-100% HumanEval", fontsize=9.2)
+
+    fig.tight_layout(w_pad=2.2)
+    save_both(fig, "fig8_wonm_code_skill")
+
+
 if __name__ == "__main__":
     fig1_pareto_100facts()
     fig2_crossformat()
@@ -556,4 +659,5 @@ if __name__ == "__main__":
     fig5_doc_and_twohop()
     fig6_3scale_doc_twohop()
     fig7_redteam_audit()
+    fig8_code_skill()
     print("WONM figure pass complete!")
