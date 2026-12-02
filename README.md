@@ -1,7 +1,10 @@
 # WONM: Write-Once Native Memory for Zero-Forgetting Continual Learning in Standard LLMs and MoEs
 
-**Author:** Mustafa Ahmed *(Independent Researcher)*  
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24753388.svg)](https://doi.org/10.5281/zenodo.24753388)
+
+**Author:** Mustafa Ahmed *(Independent Researcher, ORCID: [0009-0006-7874-8328](https://orcid.org/0009-0006-7874-8328))*  
 **License:** MIT  
+**Preprint & Archive:** [Zenodo Record 24753388](https://zenodo.org/records/24753388) (Version DOI: [`10.5281/zenodo.24753388`](https://doi.org/10.5281/zenodo.24753388), Concept DOI: [`10.5281/zenodo.24753387`](https://doi.org/10.5281/zenodo.24753387))  
 **Status:** v1.0.0 Release (Complete across 3 Model Families and 2 Activation Architectures: Core Dense, 1,000-Fact Horizon, 30B SwiGLU + 26B GeGLU 128-Expert MoEs, 4-Model Doc/2-Hop, Red-Team Audit, 2-Family 3-Seed Verification, and 2-Family 24-SDK Executable Coding)
 
 > **Premise:** Sparse Memory Finetuning (`arXiv:2510.15103`) and its 2026 follow-ups (`arXiv:2604.05248`, `arXiv:2605.03229`) required pretraining or retrofitting custom Product-Key Memory (PKM) layers to stop catastrophic forgetting. **WONM shows standard pretrained SwiGLU, GeGLU, and ReLU^2 LLMs and MoEs already function as multi-million-slot sparse memory banks**, enabling near-zero-forgetting continual learning, raw-document assimilation, and latent 2-hop composition natively inside existing `W_down` columns with **zero architectural changes, zero extra inference parameters, and zero data replay**.
@@ -259,3 +262,20 @@ Because `Gemma-4-26B-A4B-it` includes a parallel shared dense MLP, PEFT LoRA ada
 - `paper/wonm_preprint.pdf`, `paper/main.tex`, and `paper/references.bib`: Compiled v1.0.0 preprint PDF, LaTeX source, and bibliography.
 - `benchmarks/`: Horizon, capacity-law, horizon-fix, multiseed, document/2-hop, red-team, MoE v2, and 24-SDK code-skill evaluation scripts.
 - `figures/` and `results/`: Generated PNG/PDF figures and archived JSON logs.
+
+## Citation
+
+If you use WONM in your research, please cite the v1.0.0 Zenodo archive (Version DOI `10.5281/zenodo.24753388`, Concept DOI `10.5281/zenodo.24753387` for all versions):
+
+```bibtex
+@misc{ahmed2026wonm,
+  title={You Don't Need Memory Layers: Zero-Forgetting Continual Learning in Standard Pretrained {LLMs} and {MoEs} via Write-Once Native Memory},
+  author={Ahmed, Mustafa},
+  year={2026},
+  month={dec},
+  publisher={Zenodo},
+  version={1.0.0},
+  doi={10.5281/zenodo.24753388},
+  url={https://doi.org/10.5281/zenodo.24753388}
+}
+```
