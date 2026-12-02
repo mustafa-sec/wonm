@@ -449,6 +449,98 @@ def fig6_3scale_doc_twohop():
     save_both(fig, "fig6_wonm_3scale_doc_twohop")
 
 
+def fig7_redteam_audit():
+    matches = sorted(glob.glob(os.path.join(RES_DIR, "redteam_audit_*.json")))
+    if not matches:
+        print("Skipping fig7_redteam_audit (no redteam_audit JSON yet)")
+        return
+    data = json.load(open(matches[-1]))
+    qa = {r["name"]: r for r in data["modes"].get("qa_paraphrase", [])}
+    dq = {r["name"]: r for r in data["modes"].get("doc_to_qa", [])}
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.8, 4.5))
+
+    # Panel A: Zero-Overlap Paraphrase QA Pareto (Known Forgetting vs Paraphrase F1)
+    qa_pick = [
+        ("lora_bsz1_2e-5",      "LoRA bsz=1",        "#f08c00", "s", 65),
+        ("lora_mb8_1.5e-4",     "LoRA MB=8",         "#d9480f", "s", 80),
+        ("lora_l2sp_mb8_1e-4",  "L2-SP LoRA",        "#e67700", "D", 70),
+        ("lit_rand_coord_3e-4", "LiT (3e-4)",        "#868e96", "^", 70),
+        ("lit_rand_coord_1e-3", "LiT (1e-3)",        "#495057", "^", 75),
+        ("dense_null_mid_0.3",  "Dense Null-Space",  "#ae3ec9", "X", 85),
+        ("wonm_global_full",    "WONM Global",       "#2b8a3e", "o", 110),
+        ("wonm_global_prompt",  "WONM Prompt",       "#0b7285", "P", 105),
+        ("wonm_perlayer_full",  "WONM Per-Layer",    "#1971c2", "*", 155),
+    ]
+    offsets_a = {
+        "lora_bsz1_2e-5":      (7, -8),
+        "lora_mb8_1.5e-4":     (-56, 8),
+        "lora_l2sp_mb8_1e-4":  (7, -4),
+        "lit_rand_coord_3e-4": (7, -4),
+        "lit_rand_coord_1e-3": (-42, 10),
+        "dense_null_mid_0.3":  (-74, -14),
+        "wonm_global_full":    (-6, -28),
+        "wonm_global_prompt":  (-4, 18),
+        "wonm_perlayer_full":  (14, -6),
+    }
+    for k, lbl, col, mk, sz in qa_pick:
+        if k not in qa:
+            continue
+        r = qa[k]
+        x_val = r["known_forget_pct"]
+        y_val = r["paraphrase_f1"]
+        ax1.scatter(x_val, y_val, c=col, marker=mk, s=sz, edgecolors="#111", linewidths=0.8, zorder=5)
+        dx, dy = offsets_a.get(k, (6, 4))
+        fw = "bold" if k.startswith("wonm") else "normal"
+        ap = dict(arrowstyle="-", color=col, lw=0.7, alpha=0.65) if k.startswith("wonm") else None
+        ax1.annotate(f"{lbl}\n({y_val:.1f}%, -{x_val:.1f}%)", (x_val, y_val),
+                     xytext=(dx, dy), textcoords="offset points", fontsize=6.9, fontweight=fw, color=col, arrowprops=ap)
+
+    ax1.set_xlabel("Known TriviaQA Relative Forgetting (%)  [Lower is Better]")
+    ax1.set_ylabel("Zero-Overlap Paraphrase Recall (F1 %)")
+    ax1.set_xlim(0, 39)
+    ax1.set_ylim(24, 74)
+    ax1.set_title("Red-Team Audit: Zero-Overlap Paraphrase QA (N=100)\nWONM Dominates Mini-Batch LoRA, L2-SP, LiT & Null-Space", fontsize=9.4)
+
+    # Panel B: Raw Wikipedia Document -> Unseen QA (Paraphrase F1 + Known Forgetting)
+    dq_order = [
+        ("lora_mb8_1.5e-4",     "LoRA\nMB=8"),
+        ("lora_l2sp_mb8_1e-4",  "L2-SP\nLoRA"),
+        ("lit_rand_coord_1e-3", "LiT\nRand"),
+        ("dense_null_mid_0.6",  "Dense\nNull"),
+        ("wonm_global_full",    "WONM\nGlobal"),
+        ("wonm_perlayer_full",  "WONM\nPer-Layer"),
+        ("wonm_global_prompt",  "WONM\nPrompt"),
+    ]
+    dq_order = [(k, lbl) for k, lbl in dq_order if k in dq]
+    x2 = np.arange(len(dq_order))
+    w = 0.36
+    ex_v = [dq[k]["exact_new_f1"] for k, _ in dq_order]
+    pa_v = [dq[k]["paraphrase_f1"] for k, _ in dq_order]
+    fg_v = [dq[k]["known_forget_pct"] for k, _ in dq_order]
+
+    b1 = ax2.bar(x2 - w / 2, ex_v, w, color="#1971c2", edgecolor="#222", lw=0.8, label="Unseen Exact Q F1 (%)")
+    b2 = ax2.bar(x2 + w / 2, pa_v, w, color="#2b8a3e", edgecolor="#222", lw=0.8, label="Unseen Paraphrase Q F1 (%)")
+    for i, (be, bp, fg) in enumerate(zip(b1, b2, fg_v)):
+        ax2.text(be.get_x() + w / 2, be.get_height() + 0.4, f"{be.get_height():.1f}",
+                 ha="center", va="bottom", fontsize=6.7, fontweight="bold", color="#1864ab")
+        ax2.text(bp.get_x() + w / 2, bp.get_height() + 0.4, f"{bp.get_height():.1f}",
+                 ha="center", va="bottom", fontsize=6.7, fontweight="bold", color="#2b8a3e")
+        top_y = max(be.get_height(), bp.get_height()) + 2.3
+        ax2.text(x2[i], top_y, f"-{fg:.1f}%", ha="center", va="bottom", fontsize=6.8,
+                 color="#c92a2a" if fg > 10 else "#2b8a3e", fontweight="bold")
+
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels([lbl for _, lbl in dq_order], fontsize=7.8)
+    ax2.set_ylim(0, 24)
+    ax2.set_ylabel("Held-Out Chat QA Recall (F1 %)")
+    ax2.set_title("Red-Team Audit: Raw Wikipedia Passages -> Unseen QA (N=100)\nTop Labels = Known Forgetting (WONM: -0.8% to -2.9% vs -18% to -29%)", fontsize=9.0)
+    ax2.legend(loc="upper left", fontsize=7.6, framealpha=0.95)
+
+    fig.tight_layout(w_pad=2.2)
+    save_both(fig, "fig7_wonm_redteam_audit")
+
+
 if __name__ == "__main__":
     fig1_pareto_100facts()
     fig2_crossformat()
@@ -456,4 +548,5 @@ if __name__ == "__main__":
     fig4_moe_scaling()
     fig5_doc_and_twohop()
     fig6_3scale_doc_twohop()
+    fig7_redteam_audit()
     print("WONM figure pass complete!")

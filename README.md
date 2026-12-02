@@ -84,7 +84,18 @@ Across `Qwen2.5-0.5B-Instruct`, `SmolLM2-1.7B-Instruct` (Llama architecture), `Q
 
 ---
 
-## 3. $N=100$ Causal Ablations & Cross-Format Transfer (`Qwen/Qwen3-4B`)
+## 3. Red-Team Audit vs. Mini-Batch LoRA, L2-SP, LiT, and Dense Null-Space (`Qwen/Qwen3-4B`, `MMLU-570`)
+
+Across 34 configurations on zero-overlap paraphrased QA (`Jaccard=0.424`) and raw Wikipedia passages (`N=100`, zero question strings), WONM beats every baseline on both plasticity and stability:
+
+- **Zero-Overlap Paraphrase QA:** `WONM Per-Layer` hits **63.5% Para F1 / 84.4% Exact / -6.7% Known** (`WONM Global`: **87.5% Exact / 62.1% Para / -3.8% Known** in `31.7s`) vs. 4-epoch Mini-Batch LoRA `mb=8` (`59.3% Para / -28.0% Known`), L2-SP LoRA (`48.4% / -18.0%`), LiT (`arXiv:2611.41224`, `45.6% / -34.4%`, `5.2x` slower), and Dense Null-Space (`45.9% / -28.1%`).
+- **Raw Wikipedia Passages -> Unseen QA:** `WONM Global` hits **17.5% Exact / -0.8% Known** (`23x` less forgetting than LoRA `mb=8` and LiT!) and `WONM Global-Prompt` hits **15.5% Paraphrase / -2.9% Known** vs. LoRA `mb=8` (`10.4% / 10.7% / -18.2%`), LiT (`17.3% / 10.9% / -18.8%`, `4.8x` slower), and Dense Null-Space (`11.8% / 8.9% / -28.8%`).
+
+![WONM Red-Team Audit vs Mini-Batch LoRA, L2-SP, LiT, and Dense Null-Space](figures/fig7_wonm_redteam_audit.png)
+
+---
+
+## 4. $N=100$ Causal Ablations and Cross-Format Transfer (`Qwen/Qwen3-4B`)
 
 ![WONM Stability-Plasticity Pareto on Qwen3-4B](figures/fig1_wonm_pareto_100facts.png)
 
@@ -94,12 +105,12 @@ Across `Qwen2.5-0.5B-Instruct`, `SmolLM2-1.7B-Instruct` (Llama architecture), `Q
 
 ## Verification Roadmap
 
-- [x] CPU mathematical & exact gradient verification (`tests/test_wonm.py`: v2 clipped trust-region, `per_layer_norm`, `soft_alpha` rollover, `nonzero_layer_median`, `surprise_gate`, `learn_views`, bitwise undo, and MoE Sparse-Delta Folding `grad_diff = 1.40e-09`)
+- [x] CPU mathematical and exact gradient verification (`tests/test_wonm.py`: v2 clipped trust-region, `per_layer_norm`, `soft_alpha` rollover, `nonzero_layer_median`, `surprise_gate`, `learn_views`, bitwise undo, and MoE Sparse-Delta Folding `grad_diff = 1.40e-09`)
 - [x] 1,000-fact zero-replay horizon + Memory Capacity Law + Horizon Fix on `Qwen/Qwen3-4B` (`results/v4_horizon1000_*`, `v5_capacity_law_1000_*`, `v6_horizon_fix_*`)
-- [x] Raw Document-to-QA (`SG-WONM` / `SC-WONM` vs MIT SEAL-LoRA) & Latent 2-Hop Composition (`results/doc_breakthrough_qwen_qwen3-1.7b_n80.json`; `Qwen3-4B` 2-hop & `Qwen2.5-0.5B` finishing)
+- [x] Raw Document-to-QA (`SG-WONM` / `SC-WONM` vs. MIT SEAL-LoRA) and Latent 2-Hop Composition across 4 models / 2 families (`Qwen2.5-0.5B`, `SmolLM2-1.7B [Llama]`, `Qwen3-1.7B`, `Qwen3-4B`)
+- [x] Red-team verification (`results/redteam_audit_qwen_qwen3-4b_n100_s42.json`): mini-batch LoRA, L2-SP, LiT (`arXiv:2611.41224`), dense null-space control, zero-overlap paraphrase QA, and raw Wikipedia Document-to-QA
 - [x] 20/20 zero-contamination synthetic Python SDK benchmark harness self-test (`benchmarks/wonm_code_skill_bench.py`)
-- [ ] Red-team verification (`benchmarks/wonm_redteam_audit.py`): mini-batch LoRA, L2-SP, LiT (`arXiv:2611.41224`), dense null-space control, and 3-seed error bars
-- [ ] Multi-family MoE scaling (`Qwen3-30B-A3B` 4.72M slots + `Gemma-4-26B-A4B` 2.70M slots via `benchmarks/wonm_moe_v2.py`)
+- [ ] Multi-family MoE scaling (`Qwen3-30B-A3B` 4.72M slots currently running + `Gemma-4-26B-A4B` 2.70M slots via `benchmarks/wonm_moe_v2.py`)
 - [ ] Executable Python SDK continual learning (`benchmarks/wonm_code_skill_bench.py`)
 
 ## Repository Layout

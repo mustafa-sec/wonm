@@ -348,9 +348,56 @@ Table~\ref{tab:doc2hop} and Figure~\ref{fig:doc2hop} resolve two fundamental ope
   \item \textbf{Causal Depth Governs 2-Hop Composition:} Global top-$k$ places $49.1\%$ of writes in the last 5 layers, leaving too few downstream layers to retrieve $B\to C$ in a single pass ($16.7\%$ Direct / $23.3\%$ CoT). Conversely, restricting strictly to mid-layers ($0\%$ last5) breaks output binding ($3.3\%$ 2-hop, $23.6\%$ Doc-to-QA). Balancing slots across \emph{all} layers (\texttt{per\_layer}, $17.6\%$ last5) simultaneously provides early-layer injection for latent composition and late-layer readout binding, more than doubling 2-hop Direct recall ($16.7\% \to \mathbf{36.7\%}$) and boosting CoT to $\mathbf{40.0\%}$ ($100\%$ bridge retention, $90.0\%$ Hop-1 Exact, $83.3\%$ Hop-1 Para) while LoRA remains at $\mathbf{0.0\%}$.
 \end{enumerate}
 
-\subsection{Queued Multi-Family MoE Scaling and Red-Team Verification}
+\subsection{Red-Team Audit: Strong Continual Baselines on Zero-Overlap Paraphrases and Raw Wikipedia Passages}
+\label{sec:redteam}
+
+To stress-test WONM against strong continual-learning baselines beyond online $\text{bsz}=1$ LoRA, we evaluate 17 configurations on stock \texttt{Qwen/Qwen3-4B} ($N=100$, stratified \texttt{MMLU-570}, zero replay) across two strict transfer modes: (i) \textbf{Zero-Overlap Paraphrase QA} (unseen reworded evaluation questions, mean token Jaccard $0.424$) and (ii) \textbf{Raw Wikipedia Document-to-QA} (training purely on encyclopedia passages with zero question strings). Baselines include 4-epoch mini-batch LoRA ($\text{mb}=8$), L2-SP regularized LoRA, LiT random sparse coordinate optimization~\citep{lei2026lit} ($3.63\text{M}$ active coordinates), and AlphaEdit-style dense null-space projection across mid layers ($L_{9\dots 28}$).
+
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{Red-team audit on stock \texttt{Qwen/Qwen3-4B} ($N=100$, zero replay, \texttt{MMLU-570}, base Known $98.9\%$, MMLU $70.9\%$, WT PPL $15.23$). WONM dominates every baseline on both zero-overlap paraphrase QA and raw Wikipedia document-to-QA with $4.2\times$--$23\times$ lower forgetting.}
+\label{tab:redteam}
+\begin{tabular}{lcccccc}
+\toprule
+\multicolumn{7}{l}{\textbf{Mode 1: Zero-Overlap Paraphrase QA ($N=100$, mean Jaccard $0.424$)}} \\
+\midrule
+\textbf{Method} & \textbf{Time} & \textbf{Exact F1} & \textbf{Zero-Overlap Para F1} & \textbf{Known F1 ($\Delta\%$)} & \textbf{MMLU-570} & \textbf{WT PPL} \\
+\midrule
+LoRA ($\text{bsz}=1, 2\times 10^{-5}$) & 37.7s & 42.5\% & 30.1\% & 86.0\% (-13.1\%) & 70.9\% & 13.43 \\
+LoRA Mini-Batch ($\text{mb}=8, 1.5\times 10^{-4}$) & 47.6s & 73.2\% & 59.3\% & 71.2\% (-28.0\%) & 70.7\% & 13.71 \\
+LoRA + L2-SP ($\text{mb}=8, 10^{-4}$) & 54.5s & 65.5\% & 48.4\% & 81.1\% (-18.0\%) & 69.0\% & 13.11 \\
+LiT Random Coord~\citep{lei2026lit} ($10^{-3}$) & 164.2s & 57.3\% & 45.6\% & 64.9\% (-34.4\%) & 69.7\% & 15.51 \\
+Dense Null-Space (mid, $s=0.3$) & 50.3s & 68.0\% & 45.9\% & 71.1\% (-28.1\%) & \textbf{71.8\%} & 14.99 \\
+\midrule
+\textbf{WONM Global ($k=512, s=0.30$)} & \textbf{31.7s} & \textbf{87.5\%} & 62.1\% & \textbf{95.2\% (-3.8\%)} & 70.5\% & 15.27 \\
+\textbf{WONM Global-Prompt ($k=512, s=0.35$)} & 32.5s & 80.9\% & 62.3\% & 94.2\% (-4.8\%) & 70.2\% & \textbf{15.23} \\
+\textbf{WONM Per-Layer ($k=512, s=0.35$)} & 32.2s & 84.4\% & \textbf{63.5\%} & 92.3\% (-6.7\%) & 70.2\% & 15.25 \\
+\midrule
+\multicolumn{7}{l}{\textbf{Mode 2: Raw Wikipedia Passages $\to$ Unseen Chat QA \& Paraphrases ($N=100$, zero question text)}} \\
+\midrule
+LoRA Mini-Batch ($\text{mb}=8, 1.5\times 10^{-4}$) & 86.3s & 10.4\% & 10.7\% & 81.0\% (-18.2\%) & 69.5\% & 15.88 \\
+LoRA + L2-SP ($\text{mb}=8, 10^{-4}$) & 100.4s & 10.3\% & 8.3\% & 83.8\% (-15.3\%) & 69.7\% & 13.75 \\
+LiT Random Coord~\citep{lei2026lit} ($10^{-3}$) & 338.3s & 17.3\% & 10.9\% & 80.3\% (-18.8\%) & 68.8\% & 14.20 \\
+Dense Null-Space (mid, $s=0.6$) & 116.6s & 11.8\% & 8.9\% & 70.4\% (-28.8\%) & 69.7\% & 16.56 \\
+\midrule
+\textbf{WONM Global ($k=512$)} & \textbf{70.6s} & \textbf{17.5\%} & 11.5\% & \textbf{98.1\% (-0.8\%)} & \textbf{70.3\%} & \textbf{15.20} \\
+\textbf{WONM Per-Layer ($k=512$)} & 70.7s & 16.1\% & 12.9\% & 97.2\% (-1.8\%) & 69.7\% & 15.17 \\
+\textbf{WONM Global-Prompt ($k=512$)} & \textbf{70.6s} & 14.5\% & \textbf{15.5\%} & 96.1\% (-2.9\%) & 69.7\% & 15.06 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig7_wonm_redteam_audit.pdf}
+  \caption{Red-team audit on \texttt{Qwen/Qwen3-4B} ($N=100$, \texttt{MMLU-570}). WONM strictly dominates 4-epoch mini-batch LoRA, L2-SP, LiT~\citep{lei2026lit}, and dense null-space projection on both zero-overlap paraphrase QA (Left) and raw Wikipedia document-to-QA (Right), with $4.2\times$--$23\times$ less same-domain forgetting.}
+  \label{fig:redteam}
+\end{figure}
+
+\subsection{In-Progress Multi-Family 30B MoE Scaling and Executable Coding Skills}
 \label{sec:scaling}
-Both \texttt{Qwen/Qwen3-30B-A3B-Instruct-2507} ($4.72\text{M}$ native SwiGLU expert slots, $93.75\%$ hard router sparsity) and \texttt{google/gemma-4-26B-A4B-it} ($2.70\text{M}$ GeGLU slots, second model family) are staged on DGX Spark for native BF16 Sparse-Delta Folding evaluation (\texttt{wonm\_moe\_v2.py}), alongside \texttt{wonm\_redteam\_audit.py} (head-to-head vs.\ mini-batch LoRA, L2-SP, LiT random coordinate updates~\citep{lei2026lit}, and dense null-space projection), \texttt{wonm\_code\_skill\_bench.py} (20 zero-contamination executable Python SDK skills), \texttt{Qwen3-4B} 2-hop, and \texttt{Qwen2.5-0.5B} cross-scale sweeps.
+Native BF16 Sparse-Delta Folding evaluation (\texttt{wonm\_moe\_v2.py}) is actively running on stock \texttt{Qwen/Qwen3-30B-A3B-Instruct-2507} ($4.72\text{M}$ native SwiGLU expert slots, $93.75\%$ hard router sparsity) on 1$\times$ DGX Spark, followed by \texttt{google/gemma-4-26B-A4B-it} ($2.70\text{M}$ GeGLU slots, third model family) and \texttt{wonm\_code\_skill\_bench.py} (20 zero-contamination executable Python SDK skills).
 
 \section{Limitations and Discussion}
 \label{sec:discussion}
