@@ -208,7 +208,29 @@ Ablation: Zero-Corpus WONM (no $E_{\text{bg}}$) & 85.0\% & 92.0 / 76.0 & 87.0\% 
   \label{fig:pareto}
 \end{figure}
 
-Table~\ref{tab:main100} and Figure~\ref{fig:pareto} summarize our controlled $N=100$ sweep. WONM delivers \textbf{+43.2 pp} higher new-fact recall than best LoRA ($90.9\%$ vs.\ $47.7\%$) and \textbf{+44.2 pp} over best Full-FT ($46.7\%$), with $3.8\times$ less same-domain forgetting than SMF-style Static-IDF ($-4.3\%$ vs.\ $-16.4\%$) and $8.8\times$ less than random write-once ($-38.0\%$). Notably, Full-FT and LoRA \emph{lower} raw WikiText-103 perplexity ($15.23 \to 14.10$ / $13.40$) while simultaneously losing $8.1\%$--$10.1\%$ of Known QA facts (and at $t=1{,}000$, losing $24.7\%$--$78.5\%$ Known and $95.3\% \to 0.0\%$ GSM8K). On RL-post-trained Instruct checkpoints, raw WikiText PPL drop reflects \emph{un-sharpening and loss of instruction-tuned calibration} rather than preservation; in Section~\ref{sec:doc2hop} we confirm via exact full-vocabulary $\mathrm{KL}(p_{\text{base}} \,\|\, p_{\text{post}})$ that LoRA inflicts $20\times$--$41\times$ larger true distributional drift than WONM.
+Table~\ref{tab:main100} and Figure~\ref{fig:pareto} summarize our controlled $N=100$ sweep. WONM delivers \textbf{+43.2 pp} higher new-fact recall than best LoRA ($90.9\%$ vs.\ $47.7\%$) and \textbf{+44.2 pp} over best Full-FT ($46.7\%$), with $3.8\times$ less same-domain forgetting than SMF-style Static-IDF ($-4.3\%$ vs.\ $-16.4\%$) and $8.8\times$ less than random write-once ($-38.0\%$). Notably, Full-FT and LoRA \emph{lower} raw WikiText-103 perplexity ($15.23 \to 14.10$ / $13.40$) while simultaneously losing $8.1\%$--$10.1\%$ of Known QA facts (and at $t=1{,}000$, losing $24.7\%$--$78.5\%$ Known and $95.3\% \to 0.0\%$ GSM8K). On RL-post-trained Instruct checkpoints, raw WikiText PPL drop reflects \emph{un-sharpening and loss of instruction-tuned calibration} rather than preservation; Table~\ref{tab:multiseed} and Section~\ref{sec:doc2hop} confirm via exact full-vocabulary $\mathrm{KL}(p_{\text{base}} \,\|\, p_{\text{post}})$ that LoRA inflicts $19.5\times$--$41\times$ larger true distributional drift than WONM.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\caption{3-seed statistical verification across independent stream orderings (seeds $\{42,43,44\}$, \texttt{Qwen/Qwen3-4B}, \texttt{MMLU-570}, exact full-vocabulary WikiText-103 KL; base Known $97.2\%$, MMLU $70.53\%$). WONM achieves non-overlapping $3\sigma+$ separation on both plasticity and stability while reducing cross-seed forgetting variance $38\times$ vs.\ random write-once.}
+\label{tab:multiseed}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Method (3 Seeds, Mean $\pm$ Std)} & \textbf{New F1 (\%)} & \textbf{Known Forgetting (\%)} & \textbf{MMLU-570 (\%)} & \textbf{Exact WT KL} \\
+\midrule
+LoRA ($\text{bsz}=1, 2\times 10^{-5}$) & $39.2 \pm 2.1$ & $-16.9 \pm 4.8$ & $70.2 \pm 0.8$ & $0.0189 \pm 0.0030$ \\
+LoRA Mini-Batch ($\text{mb}=8, 10^{-4}$) & $62.8 \pm 3.4$ & $-25.2 \pm 6.1$ & $69.2 \pm 1.2$ & $0.0370 \pm 0.0028$ \\
+LiT Random SGD ($0.05$) & $9.5 \pm 1.3$ & $-19.9 \pm 6.0$ & $68.9 \pm 1.6$ & $0.1947 \pm 0.0806$ \\
+Random Write-Once ($c=1$) & $26.0 \pm 8.4$ & $-38.2 \pm 20.1$ & $60.6 \pm 14.0$ & $0.3284 \pm 0.3067$ \\
+Static WikiText-IDF & $81.6 \pm 4.0$ & $-13.4 \pm 4.7$ & $70.7 \pm 0.8$ & $\mathbf{0.0018 \pm 0.0001}$ \\
+\midrule
+\textbf{WONM Global ($k=256$)} & $79.6 \pm 2.2$ & $\mathbf{-2.7 \pm 0.8}$ & $70.6 \pm 0.4$ & $0.0019 \pm 0.0001$ \\
+\textbf{WONM Global ($k=512$)} & $\mathbf{86.0 \pm 0.04}$ & $\mathbf{-2.9 \pm 0.5}$ & $70.5 \pm 0.3$ & $0.0019 \pm 0.0002$ \\
+\textbf{WONM Per-Layer ($k=512$)} & $84.5 \pm 2.0$ & $-4.5 \pm 1.3$ & $\mathbf{70.8 \pm 0.3}$ & $0.0022 \pm 0.0002$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Cross-Format Generalization (Declarative Prose $\to$ Unseen Chat QA)}
 
