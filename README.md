@@ -69,17 +69,18 @@ Adding **per-layer RMS-scaled clipped trust-region steps** (`v6_horizon_fix`) fu
 
 ---
 
-## 2. Raw Document-to-QA (`SG-WONM` / `SC-WONM`) and Latent 2-Hop Composition (3 Model Scales)
+## 2. Raw Document-to-QA (`SG-WONM` / `SC-WONM`) and Latent 2-Hop Composition (4 Models, 2 Families)
 
-Across `Qwen2.5-0.5B-Instruct`, `Qwen3-1.7B`, and `Qwen3-4B`, WONM scales cleanly on unstructured raw documents (`N=80`, zero QA supervision in the stream) and strict zero-contamination 2-hop composition (`N=28..30`: novel `A->B` + pretrained `B->C` tested on unseen `A->C`):
+Across `Qwen2.5-0.5B-Instruct`, `SmolLM2-1.7B-Instruct` (Llama architecture), `Qwen3-1.7B`, and `Qwen3-4B`, WONM scales cleanly on unstructured raw documents (`N=80`, zero QA supervision in the stream) and strict zero-contamination 2-hop composition (`N=28..30`: novel `A->B` + pretrained `B->C` tested on unseen `A->C`):
 
-| Model Scale | `SC-WONM` Unseen Doc->QA (vs. SEAL-LoRA) | Exact WikiText KL (vs. SEAL-LoRA) | `SG-WONM` Raw Prose (Zero Gen) | 2-Hop Direct `A->C` (vs. All LoRA) | 2-Hop Bridge Retention |
+| Model (Family) | `SC-WONM` Unseen Doc->QA (vs. SEAL-LoRA) | Exact WikiText KL (vs. SEAL-LoRA) | `SG-WONM` Raw Prose (Zero Gen) | 2-Hop Direct `A->C` (vs. Best LoRA) | 2-Hop Bridge Retention |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| `Qwen2.5-0.5B-Instruct` | **30.2%** vs. 22.5% | **0.0179-0.0472** vs. 0.2582 | 17.2% (KL 0.025) | **25.0%** vs. 0.0% | **92.9%** vs. 0-25% |
-| `Qwen3-1.7B` | **56.5%** vs. 18.5% (3.1x) | **0.0105** vs. 0.2135 (20x lower) | 12.4% (-5.7% Known, KL 0.0045) | **36.7%** (40.0% CoT) vs. 0.0% | **100.0%** vs. 73-80% |
-| `Qwen3-4B` | **59.2%** (49.2% Para) vs. 27.4% (-62.7% Known) | **0.0063** vs. 0.2587 (41x lower) | **22.8% / 23.1%** (-2.5% Known, KL 0.00398) | **60.0%** (`early_15_65`) / **46.7%** (`perlayer`, 90.9% Known) vs. 0.0% | **100.0%** vs. 37-90% |
+| `Qwen2.5-0.5B` (Qwen) | **30.2%** vs. 22.5% | **0.0179-0.0472** vs. 0.2582 | 17.2% (KL 0.025) | **25.0%** vs. 0.0% | **92.9%** vs. 0-25% |
+| `SmolLM2-1.7B` (Llama) | **43.8%** (38.5% Para) vs. 26.9% (-16.5% Known) | **0.00195** vs. 0.0595 (30.5x lower) | 1.3% (-0.8% Known, KL 0.0018) | **20.0%** (93.2% Known, KL 0.0016) vs. 13.3% (54.8% Known, KL 0.379) | **100.0%** vs. 90% |
+| `Qwen3-1.7B` (Qwen) | **56.5%** vs. 18.5% (3.1x) | **0.0105** vs. 0.2135 (20x lower) | 12.4% (-5.7% Known, KL 0.0045) | **36.7%** (40.0% CoT) vs. 0.0% | **100.0%** vs. 73-80% |
+| `Qwen3-4B` (Qwen) | **59.2%** (49.2% Para) vs. 27.4% (-62.7% Known) | **0.0063** vs. 0.2587 (41x lower) | **22.8% / 23.1%** (-2.5% Known, KL 0.00398) | **60.0%** (`early_15_65`) / **46.7%** (`perlayer`, 90.9% Known) vs. 0.0% | **100.0%** vs. 37-90% |
 
-![WONM 3-Scale Document-to-QA and 2-Hop Composition](figures/fig6_wonm_3scale_doc_twohop.png)
+![WONM 4-Model 2-Family Document-to-QA and 2-Hop Composition](figures/fig6_wonm_3scale_doc_twohop.png)
 
 ---
 

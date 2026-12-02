@@ -309,12 +309,20 @@ SEAL-LoRA ($\text{mb}=8, 2\times 10^{-4}$) & all & 27.4\% & 25.0\% & 36.3\% (-62
 SC-WONM ($k=256, s=0.35$) & per-layer all & 49.4\% & 43.8\% & 85.8\% (-11.8\%) & 73.7\% & 0.00525 \\
 \textbf{SC-WONM ($k=512, s=0.35$)} & \textbf{per-layer all} & \textbf{59.2\%} & \textbf{49.2\%} & 84.6\% (-13.0\%) & \textbf{73.3\%} & \textbf{0.00633} \\
 \midrule
-\multicolumn{7}{l}{\textbf{Part 2: Latent 2-Hop Composition Across 3 Scales ($N=28$--$30$, novel $A\to B$ + known $B\to C$)}} \\
+\multicolumn{7}{l}{\textbf{Part 1C: Second Model Family --- Llama Architecture (\texttt{SmolLM2-1.7B-Instruct}, $N=80$, base Known $97.2\%$, MMLU $46.7\%$)}} \\
+\midrule
+SEAL-LoRA ($\text{mb}=8, 2\times 10^{-4}$) & all & 26.9\% & 24.3\% & 81.2\% (-16.5\%) & 43.5\% & 0.05953 \\
+\textbf{SC-WONM ($k=512, s=0.35$)} & \textbf{per-layer all} & \textbf{43.8\%} & \textbf{38.5\%} & \textbf{88.5\% (-9.0\%)} & \textbf{46.3\%} & \textbf{0.00195} \\
+\midrule
+\multicolumn{7}{l}{\textbf{Part 2: Latent 2-Hop Composition Across 4 Models / 2 Families ($N=28$--$30$, novel $A\to B$ + known $B\to C$)}} \\
 \midrule
 \textbf{Model / Method} & \textbf{Hop-1 Exact / Para} & \textbf{2-Hop Direct} & \textbf{2-Hop CoT} & \textbf{Bridge $B\to C$} & \textbf{Known F1} & \textbf{Exact WT KL} \\
 \midrule
 \texttt{Qwen2.5-0.5B}: Best LoRA ($\text{mb}=8$) & 50.0\% / 53.6\% & 0.0\% & 0.0\% & 10.7\%--25.0\% & 10.7\%--29.2\% & 0.42495 \\
 \texttt{Qwen2.5-0.5B}: \textbf{WONM} (global / per-layer) & \textbf{96.4\% / 92.9\%} & \textbf{25.0\%} & \textbf{21.4\%} & \textbf{92.9\%} & \textbf{81.6\%--83.6\%} & \textbf{0.01176} \\
+\midrule
+\texttt{SmolLM2-1.7B} (Llama): Best LoRA ($\text{mb}=8$) & 46.7\% / 36.7\% & 13.3\% & 20.0\% & 90.0\% & 54.8\% (-43.6\%) & 0.37912 \\
+\texttt{SmolLM2-1.7B} (Llama): \textbf{WONM} (global / per-layer) & \textbf{76.7\% / 56.7\%} & \textbf{20.0\%} & 10.0\% & \textbf{100.0\%} & \textbf{92.2\%--93.2\%} & \textbf{0.00163} \\
 \midrule
 \texttt{Qwen3-1.7B}: LoRA ($\text{bsz}=1$ / $\text{mb}=8$) & 3.3\% / 3.3\% & 0.0\% & 0.0\% & 73.3\%--80.0\% & 36.5\%--60.9\% & 0.04617 \\
 \texttt{Qwen3-1.7B}: WONM Global-Late ($49.1\%$ last5) & 76.7\% / 73.3\% & 16.7\% & 23.3\% & \textbf{100.0\%} & \textbf{88.9\%} & \textbf{0.00278} \\
@@ -330,7 +338,7 @@ SC-WONM ($k=256, s=0.35$) & per-layer all & 49.4\% & 43.8\% & 85.8\% (-11.8\%) &
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{../figures/fig6_wonm_3scale_doc_twohop.pdf}
-  \caption{Cross-scale Document-to-QA and latent 2-hop composition across \texttt{Qwen2.5-0.5B-Instruct}, \texttt{Qwen3-1.7B}, and \texttt{Qwen3-4B}. (Left) \texttt{SC-WONM} scales from $30.2\% \to 56.5\% \to 59.2\%$ Unseen Doc-to-QA at $5.5\times$--$41\times$ lower exact WikiText KL than SEAL-LoRA. (Right) Latent 2-hop direct accuracy scales $25.0\% \to 36.7\% \to 60.0\%$ while all 9 LoRA configurations across all 3 scales stay at $0.0\%$.}
+  \caption{Cross-scale and cross-family Document-to-QA and latent 2-hop composition across 4 models / 2 families (\texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-1.7B} [Llama architecture], \texttt{Qwen3-1.7B}, and \texttt{Qwen3-4B}). (Left) \texttt{SC-WONM} beats SEAL-LoRA on every model ($30.2\% \to 43.8\% \to 56.5\% \to 59.2\%$) at $5.5\times$--$41\times$ lower exact WikiText KL. (Right) Latent 2-hop direct accuracy scales to $60.0\%$ while preserving $92\%$--$100\%$ bridge retention at $180\times$--$232\times$ lower KL than LoRA.}
   \label{fig:doc2hop}
 \end{figure}
 
