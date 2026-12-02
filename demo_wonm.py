@@ -372,14 +372,14 @@ def run_hf_demo(args: argparse.Namespace) -> int:
     if tok.pad_token_id is None:
         tok.pad_token_id = tok.eos_token_id
 
-    # Compatible across transformers 4.48+ and 5.x (disable custom kernels on Windows without triton)
+    # Compatible across transformers 4.48+ and 5.x (prefer dtype; disable custom kernels without triton)
     model = None
     last_err: Optional[Exception] = None
     for load_kwargs in (
-        {"torch_dtype": dtype, "use_kernels": False},
         {"dtype": dtype, "use_kernels": False},
-        {"torch_dtype": dtype},
+        {"torch_dtype": dtype, "use_kernels": False},
         {"dtype": dtype},
+        {"torch_dtype": dtype},
     ):
         try:
             model = AutoModelForCausalLM.from_pretrained(args.model, **load_kwargs).to(device)
@@ -391,14 +391,15 @@ def run_hf_demo(args: argparse.Namespace) -> int:
     model.eval()
 
     cfg = WONMConfig(
-        top_k=args.top_k if args.top_k is not None else 128,
-        step_scale=args.step_scale if args.step_scale is not None else 0.30,
+        top_k=args.top_k if args.top_k is not None else 256,
+        step_scale=args.step_scale if args.step_scale is not None else 0.35,
         max_lr=args.max_lr if args.max_lr is not None else 0.75,
-        per_layer_norm=True,
-        steps_per_example=args.steps if args.steps is not None else 3,
+        per_layer_norm=False,
+        steps_per_example=args.steps if args.steps is not None else 6,
+        stop_loss=0.05,
         c_max=1,
         bg_protect_quantile=0.85,
-        alloc_policy="per_layer",
+        alloc_policy="global",
     )
     ctrl = DenseWONM(model, cfg)
     total_slots = ctrl.n_layers * ctrl.d_ff
