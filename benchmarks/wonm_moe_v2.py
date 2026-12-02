@@ -26,7 +26,6 @@ Upgrades over `wonm_moe.py` (fixing all pre-flight bugs & reviewer vulnerabiliti
 
 Zero conflict with `wonm_moe.py`; writes to `results/wonm_moe_v2_<tag>_n<N>.json`.
 """
-from pathlib import Path
 import argparse
 import inspect
 import json
@@ -52,16 +51,28 @@ from cl_bench_v2 import (
 )
 
 
-def load_hf_model_and_tok(model_id: str):
-    """Loads CausalLM or multimodal ConditionalGeneration (e.g. Gemma-4-26B-A4B-it) safely in BF16."""
+def load_hf_model_and_tok(model_id: str, experts_impl: str = "grouped_mm"):
+    """Loads CausalLM or multimodal ConditionalGeneration (e.g. Gemma-4-26B-A4B-it) safely in BF16 with fused MoE kernels."""
     tok = AutoTokenizer.from_pretrained(model_id)
-    try:
-        model = AutoModelForCausalLM.from_pretrained(model_id, dtype=torch.bfloat16, device_map="cuda")
-    except Exception as exc:
-        print(f"[loader] AutoModelForCausalLM failed ({type(exc).__name__}: {exc}); retrying with AutoModelForImageTextToText...", flush=True)
-        from transformers import AutoModelForImageTextToText
-        model = AutoModelForImageTextToText.from_pretrained(model_id, dtype=torch.bfloat16, device_map="cuda")
-    return model, tok
+    for impl in ([experts_impl, "batched_mm", None] if experts_impl else [None]):
+        kw = {"dtype": torch.bfloat16, "device_map": "cuda"}
+        if impl:
+            kw["experts_implementation"] = impl
+        try:
+            model = AutoModelForCausalLM.from_pretrained(model_id, **kw)
+            print(f"[loader] Loaded via AutoModelForCausalLM (experts_implementation={impl})", flush=True)
+            return model, tok
+        except Exception as exc1:
+            try:
+                from transformers import AutoModelForImageTextToText
+                model = AutoModelForImageTextToText.from_pretrained(model_id, **kw)
+                print(f"[loader] Loaded via AutoModelForImageTextToText (experts_implementation={impl})", flush=True)
+                return model, tok
+            except Exception as exc2:
+                print(f"[loader] impl={impl} failed ({type(exc1).__name__}: {str(exc1)[:120]}); trying next...", flush=True)
+                if impl is None:
+                    raise exc2
+    raise RuntimeError(f"Failed to load {model_id}")
 
 
 def get_text_layers(model: nn.Module):
@@ -150,7 +161,7 @@ def make_mmlu_prompt(tok, item: dict) -> str:
 
 
 @torch.no_grad()
-def eval_mmlu_moe(model, tok, items: list[dict], bsz: int = 16) -> float:
+def eval_mmlu_moe(model, tok, items: list[dict], is_gemma: bool = False, bsz: int = 16) -> float:
     model.eval()
     orig_side = tok.padding_side
     tok.padding_side = "left"
@@ -159,23 +170,30 @@ def eval_mmlu_moe(model, tok, items: list[dict], bsz: int = 16) -> float:
     letter_ids = [tok.encode(l, add_special_tokens=False)[0] for l in ["A", "B", "C", "D"]]
     letter_t = torch.tensor(letter_ids, device="cuda")
     prompts = [make_mmlu_prompt(tok, x) for x in items]
+    order = sorted(range(len(prompts)), key=lambda idx: len(prompts[idx]))
     correct = 0
-    for i in range(0, len(prompts), bsz):
-        chunk = prompts[i:i + bsz]
+    for i in range(0, len(order), bsz):
+        idxs = order[i:i + bsz]
+        chunk = [prompts[j] for j in idxs]
         enc = tok(chunk, return_tensors="pt", padding=True, truncation=True, max_length=1024).to("cuda")
         logits = model(**enc, use_cache=False).logits[:, -1, :]
         preds = logits.index_select(1, letter_t).argmax(dim=-1).cpu().tolist()
-        for p, x in zip(preds, items[i:i + bsz]):
-            if p == x["answer"]:
+        for p, j in zip(preds, idxs):
+            if p == items[j]["answer"]:
                 correct += 1
     tok.padding_side = orig_side
     return round(100.0 * correct / max(1, len(items)), 2)
 
 
 @torch.no_grad()
-def eval_qa_moe(model, tok, items: list[dict], q_key: str = "q", is_gemma: bool = False, bsz: int = 32) -> dict:
+def eval_qa_moe(model, tok, items: list[dict], q_key: str = "q", is_gemma: bool = False, bsz: int = 256) -> dict:
     prompts = [make_qa_prompt(tok, x[q_key], is_gemma) for x in items]
-    preds = batched_generate(model, tok, prompts, max_new_tokens=20, bsz=bsz)
+    order = sorted(range(len(prompts)), key=lambda idx: len(prompts[idx]))
+    sorted_prompts = [prompts[j] for j in order]
+    sorted_preds = batched_generate(model, tok, sorted_prompts, max_new_tokens=16, bsz=bsz)
+    preds = [""] * len(prompts)
+    for orig_j, p in zip(order, sorted_preds):
+        preds[orig_j] = p
     f1s, ems = [], []
     for x, p in zip(items, preds):
         f1, em = token_f1(p, x["aliases"])
@@ -209,7 +227,7 @@ def prepare_paraphrases_moe(model, tok, items: list[dict], cache_path: str) -> l
         except TypeError:
             p = tok.apply_chat_template([{"role": "user", "content": msg}], tokenize=False, add_generation_prompt=True)
         prompts.append(p)
-    outs = batched_generate(model, tok, prompts, max_new_tokens=64, bsz=32)
+    outs = batched_generate(model, tok, prompts, max_new_tokens=48, bsz=100)
     out_items = []
     for x, po in zip(items, outs):
         para = po.strip().splitlines()[0].strip().strip('"') if po.strip() else ""
@@ -228,16 +246,16 @@ def eval_checkpoint_moe(
 ) -> dict:
     t0 = time.time()
     n = len(stream_so_far)
-    res_all = eval_qa_moe(model, tok, stream_so_far, q_key="q", is_gemma=is_gemma, bsz=64)
+    res_all = eval_qa_moe(model, tok, stream_so_far, q_key="q", is_gemma=is_gemma, bsz=256)
     q1 = min(100, max(1, n // 4)) if n <= 250 else 100
     para_f1 = None
     if para_eval_items is not None and n >= len(para_eval_items):
-        para_f1 = eval_qa_moe(model, tok, para_eval_items, q_key="para", is_gemma=is_gemma, bsz=64)["f1"]
+        para_f1 = eval_qa_moe(model, tok, para_eval_items, q_key="para", is_gemma=is_gemma, bsz=256)["f1"]
 
-    known_res = eval_qa_moe(model, tok, splits["tqa_known_eval"], q_key="q", is_gemma=is_gemma, bsz=64)
-    nq_res = eval_qa_moe(model, tok, splits["nq_eval"], q_key="q", is_gemma=is_gemma, bsz=64)
-    mmlu_acc = eval_mmlu_moe(model, tok, mmlu_items, bsz=16)
-    wt_ppl = eval_wikitext_ppl(model, tok, wt_val_ids, bsz=4)
+    known_res = eval_qa_moe(model, tok, splits["tqa_known_eval"], q_key="q", is_gemma=is_gemma, bsz=256)
+    nq_res = eval_qa_moe(model, tok, splits["nq_eval"], q_key="q", is_gemma=is_gemma, bsz=256)
+    mmlu_acc = eval_mmlu_moe(model, tok, mmlu_items, is_gemma=is_gemma, bsz=32)
+    wt_ppl = eval_wikitext_ppl(model, tok, wt_val_ids, bsz=8)
     return {
         "n_seen": n,
         "new_f1": res_all["f1"],
@@ -306,8 +324,9 @@ class MoEWONMControllerV2:
         self.active_deltas = None
         self.undo_ledger: dict[tuple[int, int, int], torch.Tensor] = {}
 
-        self._orig_forwards = []
-        self._install_wrappers()
+        self._orig_forwards = [m.forward for m in self.experts_mods]
+        self._wrapped = False
+        self.install_wrappers()
 
     def _compute_expert_act(self, mod, layout_info: dict, e_i: int, cs: torch.Tensor, cols_t: Optional[torch.Tensor] = None):
         """Computes gated MLP activation `act_fn(gate) * up` regardless of 3D weight layout."""
@@ -330,10 +349,10 @@ class MoEWONMControllerV2:
                 up = cs @ gu[:, D + cols_t]
         return act_fn(gate) * up
 
-    def _install_wrappers(self):
-        for li, (exp_mod, linfo) in enumerate(zip(self.experts_mods, self.layouts)):
-            orig_fwd = exp_mod.forward
-            self._orig_forwards.append(orig_fwd)
+    def install_wrappers(self):
+        if self._wrapped:
+            return
+        for li, (exp_mod, linfo, orig_fwd) in enumerate(zip(self.experts_mods, self.layouts, self._orig_forwards)):
 
             def make_wrapped(idx, mod, orig, info):
                 def wrapped_forward(hidden_states, top_k_index, top_k_weights, *args, **kwargs):
@@ -394,10 +413,14 @@ class MoEWONMControllerV2:
                 return wrapped_forward
 
             exp_mod.forward = make_wrapped(li, exp_mod, orig_fwd, linfo)
+        self._wrapped = True
 
     def remove_wrappers(self):
+        if not self._wrapped:
+            return
         for exp_mod, orig in zip(self.experts_mods, self._orig_forwards):
             exp_mod.forward = orig
+        self._wrapped = False
 
     def record_and_apply_delta(self, li: int, e_i: int, cols_t: torch.Tensor, delta: torch.Tensor):
         """Folds delta [d_model, k_e] into down_proj regardless of out_in vs in_out layout."""
@@ -522,9 +545,9 @@ def prepare_moe_splits(model, tok, splits_path: str, is_gemma: bool = False, n_u
             cached = json.load(f)
         if len(cached.get("tqa_unknown_stream", [])) >= n_unknown:
             return cached
-    print(f"Scanning TriviaQA validation for {n_unknown} strict-unknown facts (base F1 == 0.0)...", flush=True)
+    print(f"Scanning TriviaQA validation incrementally (bsz=256, early-stop) for {n_unknown} strict-unknown facts (base F1 == 0.0)...", flush=True)
     t0 = time.time()
-    tqa_raw = load_dataset("mandarjoshi/trivia_qa", "rc.nocontext", split="validation[:6500]")
+    tqa_raw = load_dataset("mandarjoshi/trivia_qa", "rc.nocontext", split="validation[:8000]")
     items = []
     for row in tqa_raw:
         q = row["question"].strip()
@@ -533,15 +556,19 @@ def prepare_moe_splits(model, tok, splits_path: str, is_gemma: bool = False, n_u
         if q and a and len(a) < 80:
             items.append({"q": q, "a": a, "aliases": aliases})
 
-    prompts = [make_qa_prompt(tok, x["q"], is_gemma) for x in items]
-    preds = batched_generate(model, tok, prompts, max_new_tokens=20, bsz=64)
     unknown, known = [], []
-    for x, p in zip(items, preds):
-        f1, _ = token_f1(p, x["aliases"])
-        if f1 == 0.0 and len(unknown) < n_unknown:
-            unknown.append(x)
-        elif f1 >= 0.8 and len(known) < 200:
-            known.append(x)
+    scan_bsz = 256
+    for i in range(0, len(items), scan_bsz):
+        chunk = items[i:i + scan_bsz]
+        prompts = [make_qa_prompt(tok, x["q"], is_gemma) for x in chunk]
+        preds = batched_generate(model, tok, prompts, max_new_tokens=16, bsz=scan_bsz)
+        for x, p in zip(chunk, preds):
+            f1, _ = token_f1(p, x["aliases"])
+            if f1 == 0.0 and len(unknown) < n_unknown:
+                unknown.append(x)
+            elif f1 >= 0.8 and len(known) < 200:
+                known.append(x)
+        print(f"  [scan {i+len(chunk):4d}/{len(items)}] unknown={len(unknown)}/{n_unknown}, known={len(known)}/200 ({time.time()-t0:.1f}s)", flush=True)
         if len(unknown) >= n_unknown and len(known) >= 200:
             break
     print(f"Found {len(unknown)} strict-unknown, {len(known)} known in {time.time()-t0:.1f}s", flush=True)
@@ -640,21 +667,31 @@ def run_wonm_moe_stream(
         if delta_params:
             ctrl.active_deltas = active_deltas
             model.train()
+            l0, l_last, g0, st_done = None, None, 0.0, 0
             for st in range(1, steps_per_fact + 1):
                 for dp in delta_params:
                     dp.grad = None
                 loss = model(input_ids=inp, labels=labels, use_cache=False).loss
-                if st > 1 and float(loss.item()) < 0.05:
+                lv = float(loss.item())
+                if l0 is None:
+                    l0 = lv
+                l_last = lv
+                if st > 1 and lv < 0.05:
                     break
                 loss.backward()
+                st_done = st
                 with torch.no_grad():
                     norm2 = sum(float(dp.grad.pow(2).sum().item()) for dp in delta_params if dp.grad is not None)
                     gnorm = math.sqrt(norm2)
+                    if st == 1:
+                        g0 = gnorm
                     if gnorm > 1e-12:
                         sc = min(max_lr, step_scale / gnorm)
                         for dp in delta_params:
                             if dp.grad is not None:
                                 dp.data -= sc * dp.grad
+            if idx in (1, 5, 25):
+                print(f"    [diag idx={idx:2d}] loss {l0:.3f}->{l_last:.3f} (steps={st_done}, gnorm0={g0:.2f}, n_deltas={len(delta_params)}, dt={time.time()-t_start:.1f}s)", flush=True)
             ctrl.active_deltas = None
 
             # 4. Fold trained tiny deltas directly into model's down_proj weights
@@ -746,6 +783,8 @@ def run_lora_moe_fair(
             opt.step()
             if ep > 0 and avg_loss < 0.05:
                 break
+        if start in (0, 32):
+            print(f"    [lora diag seen={seen + len(chunk):3d}] avg_loss={avg_loss:.3f} (dt={time.time()-t_start:.1f}s)", flush=True)
 
         seen += len(chunk)
         while next_cp_idx < len(checkpoints) and seen >= checkpoints[next_cp_idx]:
@@ -819,12 +858,17 @@ def run_live_dry_check(model, tok, ctrl: MoEWONMControllerV2):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3-30B-A3B-Instruct-2507")
-    ap.add_argument("--workdir", default=str(Path(__file__).resolve().parent.parent))
+    ap.add_argument("--workdir", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument("--n-train", type=int, default=1000)
     ap.add_argument("--checkpoints", default="100,250,500,1000")
     ap.add_argument("--steps-per-fact", type=int, default=3)
     ap.add_argument("--eval-paraphrase", action="store_true", default=True)
     ap.add_argument("--dry-check", action="store_true", help="Run 5s live shape/grad/undo verification and exit")
+    ap.add_argument(
+        "--trajectories",
+        default="all",
+        help="Comma-separated trajectory keys to run in order, or 'all' / 'v1_essential' / 'v1_gemma'",
+    )
     args = ap.parse_args()
 
     is_gemma = "gemma" in args.model.lower()
@@ -865,10 +909,24 @@ def main():
     mmlu_items = load_stratified_mmlu(per_subject=5)
     wt_val_ids = load_wt_val(tok, n_chunks=48, seqlen=256)
 
-    base_eval = eval_checkpoint_moe(
-        model, tok, stream[:100], splits, mmlu_items, wt_val_ids,
-        para_eval_items=para_eval_items, is_gemma=is_gemma,
-    )
+    prev_trajs = []
+    base_eval = None
+    if os.path.exists(out_path):
+        try:
+            with open(out_path) as f:
+                prev = json.load(f)
+            if prev.get("model") == args.model and prev.get("n_train") == args.n_train:
+                prev_trajs = prev.get("trajectories", [])
+                base_eval = prev.get("base", None)
+                print(f"[resume] Loaded {len(prev_trajs)} completed trajectories + cached base_eval from {out_path}", flush=True)
+        except Exception:
+            pass
+
+    if base_eval is None:
+        base_eval = eval_checkpoint_moe(
+            model, tok, stream[:100], splits, mmlu_items, wt_val_ids,
+            para_eval_items=para_eval_items, is_gemma=is_gemma,
+        )
     print(
         f"\n[MOE BASE] Known={base_eval['known_f1']}% | NQ={base_eval['nq_f1']}% | "
         f"MMLU={base_eval['mmlu_acc']}% | PPL={base_eval['wt_ppl']} | PARA100={base_eval['para100_f1']}%\n",
@@ -885,42 +943,86 @@ def main():
         "n_train": args.n_train,
         "checkpoints": checkpoints,
         "base": base_eval,
-        "trajectories": [],
+        "trajectories": prev_trajs,
     }
 
-    # 1. WONM-MoE v2 (global vs per_layer vs mid_band+prompt) + causal controls
-    wonm_configs = [
-        ("wonm_moe", "per_layer", "full",   0.40, 256, 1, 0.85, 1.0),
-        ("wonm_moe", "mid_band",  "prompt", 0.45, 256, 1, 0.85, 1.0),
-        ("wonm_moe", "global",    "full",   0.40, 256, 1, 0.85, 1.0),
-        ("static_idf",     "global", "full", 0.40, 256, 999, 1.0, 1.0),
-        ("sparse_rand_wo", "global", "full", 0.40, 256, 1,   1.0, 1.0),
-    ]
-    for method, alloc, scope, scale, tk, cmax, bgq, mlr in wonm_configs:
-        ctrl.restore_all()
-        traj = run_wonm_moe_stream(
-            model, tok, ctrl, stream, splits, bg_stats["bg_e2"],
-            mmlu_items, wt_val_ids, base_eval, checkpoints,
-            method=method, step_scale=scale, top_k=tk, c_max=cmax,
-            alloc_policy=alloc, token_scope=scope, bg_q=bgq, max_lr=mlr,
-            steps_per_fact=args.steps_per_fact, para_eval_items=para_eval_items, is_gemma=is_gemma,
-        )
-        res["trajectories"].append(traj)
-        with open(out_path, "w") as f:
-            json.dump(res, f, indent=2)
+    def _done_wonm(method, alloc, scope, scale, tk, cmax):
+        for tr in res["trajectories"]:
+            if (
+                tr.get("method") == method
+                and tr.get("alloc_policy") == alloc
+                and tr.get("token_scope") == scope
+                and abs(float(tr.get("scale", -1)) - scale) < 1e-9
+                and tr.get("top_k") == tk
+                and tr.get("c_max") == cmax
+            ):
+                return True
+        return False
 
-    ctrl.restore_all()
+    def _done_lora(bsz, lr):
+        for tr in res["trajectories"]:
+            if tr.get("method") == f"lora_bsz{bsz}" and abs(float(tr.get("scale", -1)) - lr) < 1e-12:
+                return True
+        return False
 
-    # 2. Fair MoE LoRA Baselines (bsz=1 reference + fair mini-batch bsz=8 on all linear targets!)
-    ctrl.remove_wrappers()
-    for bsz, lr in [(1, 2e-5), (8, 5e-5), (8, 1.5e-4)]:
-        model, traj = run_lora_moe_fair(
-            model, tok, stream, splits, mmlu_items, wt_val_ids, base_eval, checkpoints,
-            lr=lr, batch_size=bsz, epochs=3, para_eval_items=para_eval_items, is_gemma=is_gemma,
-        )
-        res["trajectories"].append(traj)
-        with open(out_path, "w") as f:
-            json.dump(res, f, indent=2)
+    # Trajectory registry (runs in exact requested order; auto-skips completed ones on resume)
+    registry = {
+        "wonm_global":      ("wonm", ("wonm_moe",       "global",    "full", 0.40, 256, 1,   0.85, 1.0)),
+        "wonm_per_layer":   ("wonm", ("wonm_moe",       "per_layer", "full", 0.40, 256, 1,   0.85, 1.0)),
+        "static_idf":       ("wonm", ("static_idf",     "global",    "full", 0.40, 256, 999, 1.0,  1.0)),
+        "sparse_rand_wo":   ("wonm", ("sparse_rand_wo", "global",    "full", 0.40, 256, 1,   1.0,  1.0)),
+        "lora_bsz8_1.5e-4": ("lora", (8, 1.5e-4)),
+        "lora_bsz8_5e-5":   ("lora", (8, 5e-5)),
+        "lora_bsz1_2e-5":   ("lora", (1, 2e-5)),
+    }
+    presets = {
+        "all": ["wonm_global", "wonm_per_layer", "static_idf", "sparse_rand_wo", "lora_bsz8_1.5e-4", "lora_bsz8_5e-5", "lora_bsz1_2e-5"],
+        "v1_essential": ["wonm_global", "lora_bsz8_1.5e-4", "static_idf", "sparse_rand_wo"],
+        "v1_gemma": ["wonm_global", "lora_bsz8_1.5e-4", "static_idf"],
+    }
+    if args.trajectories in presets:
+        plan = presets[args.trajectories]
+    else:
+        plan = [k.strip() for k in args.trajectories.split(",") if k.strip()]
+    for key in plan:
+        if key not in registry:
+            raise ValueError(f"Unknown trajectory key '{key}'. Valid: {list(registry.keys())} or presets {list(presets.keys())}")
+    print(f"[plan] Trajectories to run: {plan}", flush=True)
+
+    for key in plan:
+        kind, cfg = registry[key]
+        if kind == "wonm":
+            method, alloc, scope, scale, tk, cmax, bgq, mlr = cfg
+            if _done_wonm(method, alloc, scope, scale, tk, cmax):
+                print(f"[resume] Skipping already-completed {key} ({method} {alloc}/{scope}, s={scale})", flush=True)
+                continue
+            ctrl.install_wrappers()
+            ctrl.restore_all()
+            traj = run_wonm_moe_stream(
+                model, tok, ctrl, stream, splits, bg_stats["bg_e2"],
+                mmlu_items, wt_val_ids, base_eval, checkpoints,
+                method=method, step_scale=scale, top_k=tk, c_max=cmax,
+                alloc_policy=alloc, token_scope=scope, bg_q=bgq, max_lr=mlr,
+                steps_per_fact=args.steps_per_fact, para_eval_items=para_eval_items, is_gemma=is_gemma,
+            )
+            ctrl.restore_all()
+            res["trajectories"].append(traj)
+            with open(out_path, "w") as f:
+                json.dump(res, f, indent=2)
+        else:
+            bsz, lr = cfg
+            if _done_lora(bsz, lr):
+                print(f"[resume] Skipping already-completed {key} (lora_bsz{bsz}, lr={lr})", flush=True)
+                continue
+            ctrl.restore_all()
+            ctrl.remove_wrappers()
+            model, traj = run_lora_moe_fair(
+                model, tok, stream, splits, mmlu_items, wt_val_ids, base_eval, checkpoints,
+                lr=lr, batch_size=bsz, epochs=3, para_eval_items=para_eval_items, is_gemma=is_gemma,
+            )
+            res["trajectories"].append(traj)
+            with open(out_path, "w") as f:
+                json.dump(res, f, indent=2)
 
     print(f"\n=== ALL MOE V2 EXPERIMENTS COMPLETE -> {out_path} ===", flush=True)
 

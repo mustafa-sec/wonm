@@ -2,7 +2,7 @@
 
 **Author:** Mustafa Ahmed *(Independent Researcher)*  
 **License:** MIT  
-**Status:** Release Candidate v0.2.0 (Core Dense, 1,000-Fact Horizon, 4-Model Doc/2-Hop, Red-Team, 3-Seed Verification, and 2-Family 24-SDK Executable Coding Complete. 30B/26B MoE Runs In Progress.)
+**Status:** Release Candidate v0.2.0 (Core Dense, 1,000-Fact Horizon, 30B 128-Expert MoE, 4-Model Doc/2-Hop, Red-Team, 2-Family 3-Seed Verification, and 2-Family 24-SDK Executable Coding Complete. Companion `Gemma-4-26B-A4B-it` GeGLU MoE In Progress.)
 
 > **Premise:** Sparse Memory Finetuning (`arXiv:2510.15103`) and its 2026 follow-ups (`arXiv:2604.05248`, `arXiv:2605.03229`) required pretraining or retrofitting custom Product-Key Memory (PKM) layers to stop catastrophic forgetting. **WONM shows standard pretrained SwiGLU, GeGLU, and ReLU^2 LLMs and MoEs already function as multi-million-slot sparse memory banks**, enabling near-zero-forgetting continual learning, raw-document assimilation, and latent 2-hop composition natively inside existing `W_down` columns with **zero architectural changes, zero extra inference parameters, and zero data replay**.
 
@@ -197,7 +197,24 @@ Scaling sparse step budgets relative to layer `W_down` RMS and accumulating spar
 
 ---
 
-## 6. `N=100` Causal Ablations and Cross-Format Transfer (`Qwen/Qwen3-4B`)
+## 6. Frontier 30B 128-Expert MoE Scaling (`Qwen/Qwen3-30B-A3B-Instruct-2507`, 1,000 Facts)
+
+Scaling the exact same `k=256, c=1` setting that saturated dense `Qwen3-4B` (`86.0%` fill, `14.0%` New F1) to 30B 128-expert `Qwen/Qwen3-30B-A3B-Instruct-2507` (`4,718,592` native SwiGLU slots, BF16 Sparse-Delta Folding on 1x DGX Spark, `results/wonm_moe_v2_qwen_qwen3-30b-a3b-instruct-2507_n1000.json`, zero replay) directly confirms Proposition 2:
+
+| Method (`30B MoE, N = 1,000`, 0 Replay) | NEW F1 | Early / Late | PARA100 | Known F1 (`96.8%` base) | MMLU (`85.26%`) | PPL (`8.55`) | Slots Used | Max Hits |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **WONM-MoE Global (`k=256, c=1, s=0.4`)** | **`85.6%`** | **`89.3 / 83.4`** | **`68.2%`** | **`94.0% (-2.9%)`** | `84.6%` | **`8.55`** | `5.425%` | `1` |
+| LoRA Mini-Batch (`mb=8, 1.5e-4`, attn Q/K/V/O) | `46.5%` | `36.5 / 75.5` | `24.7%` | `90.2% (-6.8%)` | `83.2%` | `8.36` | `N/A` | `N/A` |
+| Static-IDF (unlocked, `c=999`) | `25.5%` | `36.1 / 39.7` | `26.3%` | `62.7% (-35.2%)` | `82.8%` | `8.54` | `0.422%` | `999` |
+| Random Write-Once (routed, `c=1`) | `23.9%` | `22.6 / 29.1` | `15.7%` | `93.1% (-3.8%)` | **`85.6%`** | `8.76` | `5.425%` | `1` |
+
+`WONM-MoE` stays flat across `t=100` (`88.4%`), `t=250` (`87.7%`), `t=500` (`88.0%`), and `t=1,000` (`85.6%`, `26.9%` NQ vs `27.0%` base, `0.00` PPL drift, `2.50s` bitwise undo of all `256,000` columns), leading `LoRA mb=8` by **+39.1 pp NEW**, **+52.8 pp Early-100**, **2.76x PARA100**, and **2.3x less forgetting** (and **12.1x less forgetting** than unlocked `Static-IDF`). Note that standard PEFT LoRA wraps attention `nn.Linear` projections (`q/k/v/o_proj`) rather than fused 3D expert tensors, while `WONM-MoE` updates `524K` sparse expert parameters per fact (`0.0017%` of the 30.5B model) with zero added inference parameters.
+
+![WONM 30B 128-Expert MoE 1,000-Fact Scaling](figures/fig9_wonm_moe_30b.png)
+
+---
+
+## 7. `N=100` Causal Ablations and Cross-Format Transfer (`Qwen/Qwen3-4B`)
 
 ![WONM Stability-Plasticity Pareto on Qwen3-4B](figures/fig1_wonm_pareto_100facts.png)
 
@@ -215,7 +232,8 @@ Scaling sparse step budgets relative to layer `W_down` RMS and accumulating spar
 - [x] 34-run Red-Team Audit (`results/redteam_audit_qwen_qwen3-4b_n100_s42.json`): mini-batch LoRA, L2-SP, LiT (`arXiv:2611.41224`), dense null-space, zero-overlap paraphrase QA, and raw Wikipedia Document-to-QA
 - [x] 24/24 zero-leakage synthetic Python SDK benchmark harness self-test (`benchmarks/wonm_code_skill_v2.py --self-test`)
 - [x] Executable 24-SDK continual Python coding evaluation across 2 families (`results/code_skill_v2_qwen_qwen3-4b.json`, `results/code_skill_v2_huggingfacetb_smollm2-1.7b-instruct.json`)
-- [ ] Multi-family MoE scaling (`Qwen3-30B-A3B` 4.72M slots and `Gemma-4-26B-A4B` 2.70M slots via `benchmarks/wonm_moe_v2.py`)
+- [x] Frontier 30B 128-expert MoE scaling on `Qwen/Qwen3-30B-A3B-Instruct-2507` (4.72M slots, 1,000 facts, 4 trajectories, `results/wonm_moe_v2_qwen_qwen3-30b-a3b-instruct-2507_n1000.json`)
+- [ ] Companion GeGLU MoE scaling on `google/gemma-4-26B-A4B-it` (2.70M slots via `benchmarks/wonm_moe_v2.py`)
 
 ## Repository Layout
 

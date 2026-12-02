@@ -651,6 +651,103 @@ def fig8_code_skill():
     save_both(fig, "fig8_wonm_code_skill")
 
 
+def fig9_moe_30b():
+    p_moe = os.path.join(RES_DIR, "wonm_moe_v2_qwen_qwen3-30b-a3b-instruct-2507_n1000.json")
+    if not os.path.exists(p_moe):
+        print("Skipping fig9_moe_30b (waiting for Qwen3-30B-A3B JSON)")
+        return
+
+    data = json.load(open(p_moe))
+    by_m = {t["method"]: t["points"] for t in data.get("trajectories", [])}
+    req = ["wonm_moe", "lora_bsz8", "static_idf", "sparse_rand_wo"]
+    if not all(k in by_m and by_m[k] for k in req):
+        print("Skipping fig9_moe_30b (incomplete trajectories)")
+        return
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.8, 4.9))
+
+    # Left Panel: 1,000-Fact Horizon Trajectories on 30B 128-Expert MoE
+    pw = by_m["wonm_moe"]
+    pl = by_m["lora_bsz8"]
+    ps = by_m["static_idf"]
+    pr = by_m["sparse_rand_wo"]
+
+    ax1.plot([p["n_seen"] for p in pw], [p["new_f1"] for p in pw], "o-", color="#2b8a3e", lw=2.5, ms=7, label="WONM-MoE NEW F1 (k=256, c=1)")
+    ax1.plot([p["n_seen"] for p in pw], [p["early_f1"] for p in pw], "^--", color="#087f5b", lw=1.7, ms=6, alpha=0.85, label="WONM-MoE Early-100")
+    ax1.plot([p["n_seen"] for p in pl], [p["new_f1"] for p in pl], "s-", color="#e03131", lw=2.2, ms=6.5, label="LoRA mb=8 NEW F1 (attn Q/K/V/O)")
+    ax1.plot([p["n_seen"] for p in pl], [p["early_f1"] for p in pl], "v--", color="#c92a2a", lw=1.5, ms=5.5, alpha=0.8, label="LoRA mb=8 Early-100")
+    ax1.plot([p["n_seen"] for p in ps], [p["new_f1"] for p in ps], "D-", color="#f08c00", lw=2.0, ms=6, label="Static-IDF NEW F1 (unlocked, c=999)")
+    ax1.plot([p["n_seen"] for p in pr], [p["new_f1"] for p in pr], "X-", color="#9c36b5", lw=2.0, ms=6.5, label="Sparse Rand-WO NEW F1 (c=1)")
+
+    # Crisp right-side endpoint labels at t=1,000
+    ax1.text(1018, pw[-1]["early_f1"] + 1.8, f"{pw[-1]['early_f1']:.1f}%", fontsize=7.6, fontweight="bold", color="#087f5b", va="center")
+    ax1.text(1018, pw[-1]["new_f1"] - 2.2, f"{pw[-1]['new_f1']:.1f}%", fontsize=8.0, fontweight="bold", color="#2b8a3e", va="center")
+    ax1.text(1018, pl[-1]["new_f1"] + 0.5, f"{pl[-1]['new_f1']:.1f}%", fontsize=7.8, fontweight="bold", color="#e03131", va="center")
+    ax1.text(1018, pl[-1]["early_f1"] - 0.5, f"{pl[-1]['early_f1']:.1f}%", fontsize=7.4, color="#c92a2a", va="center")
+    ax1.text(1018, ps[-1]["new_f1"] + 2.4, f"{ps[-1]['new_f1']:.1f}%", fontsize=7.6, fontweight="bold", color="#d9480f", va="center")
+    ax1.text(1018, pr[-1]["new_f1"] - 3.0, f"{pr[-1]['new_f1']:.1f}%", fontsize=7.6, fontweight="bold", color="#862e9c", va="center")
+
+    # Capacity Law callout in open space
+    ax1.text(
+        525, 68.5,
+        "Prop. 2 Capacity Law Verified:\n4B Dense (k=256, 86% fill) -> 14.0%\n30B MoE (k=256, 5.4% fill) -> 85.6%",
+        fontsize=7.3, fontweight="bold", color="#1b4332", ha="center", va="center",
+        bbox=dict(boxstyle="round,pad=0.38", facecolor="#ebfbee", edgecolor="#2b8a3e", lw=1.0),
+    )
+
+    ax1.set_xticks([100, 250, 500, 1000])
+    ax1.set_xlim(55, 1145)
+    ax1.set_ylim(0, 120)
+    ax1.set_xlabel("Sequential Strictly-Unknown Facts (Zero Replay)")
+    ax1.set_ylabel("Factual Recall F1 (%)")
+    ax1.set_title("Qwen3-30B-A3B (4.72M Native Slots): 1,000-Fact Horizon\nWONM Stays Flat at 85.6% (5.4% Fill) While All Baselines Decay", fontsize=9.2)
+    ax1.legend(loc="upper center", ncol=2, fontsize=6.7, framealpha=0.95)
+
+    # Right Panel: t=1,000 Grouped Bar Comparison Across All 4 Trajectories
+    order = [
+        ("wonm_moe",       "WONM-MoE\n(k=256, c=1)"),
+        ("lora_bsz8",      "LoRA mb=8\n(Q/K/V/O)"),
+        ("static_idf",     "Static-IDF\n(c=999)"),
+        ("sparse_rand_wo", "Rand-WO\n(c=1)"),
+    ]
+    x2 = np.arange(len(order))
+    w = 0.185
+    sep = 0.205
+    v_new = [by_m[k][-1]["new_f1"] for k, _ in order]
+    v_e100 = [by_m[k][-1]["early_f1"] for k, _ in order]
+    v_para = [by_m[k][-1]["para100_f1"] for k, _ in order]
+    v_kn = [by_m[k][-1]["known_f1"] for k, _ in order]
+
+    b1 = ax2.bar(x2 - 1.5 * sep, v_new,  w, color="#2b8a3e", edgecolor="#222", lw=0.8, label="NEW F1")
+    b2 = ax2.bar(x2 - 0.5 * sep, v_e100, w, color="#1971c2", edgecolor="#222", lw=0.8, label="Early-100")
+    b3 = ax2.bar(x2 + 0.5 * sep, v_para, w, color="#f08c00", edgecolor="#222", lw=0.8, label="PARA100 (Paraphrase)")
+    b4 = ax2.bar(x2 + 1.5 * sep, v_kn,   w, color="#495057", edgecolor="#222", lw=0.8, label="Known F1 (Base 96.8%)")
+
+    for i in range(len(order)):
+        vals = [v_new[i], v_e100[i], v_para[i], v_kn[i]]
+        bars = [b1[i], b2[i], b3[i], b4[i]]
+        cols = ["#2b8a3e", "#1864ab", "#d9480f", "#343a40"]
+        for j, (bar, val, col) in enumerate(zip(bars, vals, cols)):
+            # Stagger slightly if adjacent bar is within 4.5 pp
+            dy = 1.4
+            if j > 0 and abs(val - vals[j - 1]) < 4.5 and val >= vals[j - 1]:
+                dy = 5.0
+            ax2.text(
+                bar.get_x() + bar.get_width() / 2, val + dy, f"{val:.1f}",
+                ha="center", va="bottom", fontsize=6.7, fontweight="bold", color=col,
+            )
+
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels([lbl for _, lbl in order], fontsize=8.4)
+    ax2.set_ylim(0, 118)
+    ax2.set_ylabel("Score at t = 1,000 (%)")
+    ax2.set_title("Qwen3-30B-A3B at t = 1,000 (Zero Replay, 0.00 PPL Drift)\n+39.1 pp NEW, +52.8 pp Early-100, 2.76x PARA100 vs LoRA", fontsize=9.2)
+    ax2.legend(loc="upper center", ncol=2, fontsize=7.1, framealpha=0.95)
+
+    fig.tight_layout(w_pad=2.2)
+    save_both(fig, "fig9_wonm_moe_30b")
+
+
 if __name__ == "__main__":
     fig1_pareto_100facts()
     fig2_crossformat()
@@ -660,4 +757,5 @@ if __name__ == "__main__":
     fig6_3scale_doc_twohop()
     fig7_redteam_audit()
     fig8_code_skill()
+    fig9_moe_30b()
     print("WONM figure pass complete!")
