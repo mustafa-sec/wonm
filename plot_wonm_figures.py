@@ -283,11 +283,11 @@ def fig4_moe_scaling():
 
 
 def fig5_doc_and_twohop():
-    matches = sorted(glob.glob(os.path.join(RES_DIR, "doc_breakthrough_*.json")))
-    if not matches:
-        print("Skipping fig5_doc_and_twohop (no doc_breakthrough JSON yet)")
+    target_17b = os.path.join(RES_DIR, "doc_breakthrough_qwen_qwen3-1.7b_n80.json")
+    if not os.path.isfile(target_17b):
+        print("Skipping fig5_doc_and_twohop (no 1.7B doc_breakthrough JSON yet)")
         return
-    data = json.load(open(matches[-1]))
+    data = json.load(open(target_17b))
     p1 = {r["name"]: r for r in data.get("part1_doc_to_qa", [])}
     p2 = {r["name"]: r for r in data.get("part2_twohop", [])}
 
@@ -360,10 +360,99 @@ def fig5_doc_and_twohop():
     save_both(fig, "fig5_wonm_doc_and_twohop")
 
 
+def fig6_3scale_doc_twohop():
+    files = [
+        ("0.5B\n(Qwen2.5)", os.path.join(RES_DIR, "doc_breakthrough_qwen_qwen2.5-0.5b-instruct_n80.json")),
+        ("1.7B\n(Qwen3)",   os.path.join(RES_DIR, "doc_breakthrough_qwen_qwen3-1.7b_n80.json")),
+        ("4B\n(Qwen3)",     os.path.join(RES_DIR, "doc_breakthrough_qwen_qwen3-4b_n80.json")),
+    ]
+    avail = [(lbl, json.load(open(p))) for lbl, p in files if os.path.isfile(p)]
+    if len(avail) < 2:
+        print("Skipping fig6_3scale_doc_twohop (need >=2 scales)")
+        return
+
+    scales = [lbl for lbl, _ in avail]
+    x = np.arange(len(scales))
+
+    sc_unseen, seal_unseen, sg_unseen = [], [], []
+    sc_kl, seal_kl = [], []
+    h2_best_wonm, h2_perlayer, h2_lora = [], [], []
+
+    for _, d in avail:
+        p1 = {r["name"]: r for r in d.get("part1_doc_to_qa", [])}
+        p2 = {r["name"]: r for r in d.get("part2_twohop", [])}
+
+        # Best SC-WONM unseen Q
+        sc_cands = [r for k, r in p1.items() if k.startswith("sc_wonm")]
+        best_sc = max(sc_cands, key=lambda r: r["unseen_q_f1"])
+        # Best SEAL-LoRA unseen Q
+        seal_cands = [r for k, r in p1.items() if k.startswith("seal_lora")]
+        best_seal = max(seal_cands, key=lambda r: r["unseen_q_f1"])
+        # SG-WONM
+        sg = p1.get("sg_wonm_rawdoc_all", p1.get("wonm_rawdoc_global"))
+
+        sc_unseen.append(best_sc["unseen_q_f1"])
+        seal_unseen.append(best_seal["unseen_q_f1"])
+        sg_unseen.append(sg["unseen_q_f1"])
+        sc_kl.append(best_sc["wt_kl"])
+        seal_kl.append(best_seal["wt_kl"])
+
+        # 2-hop Direct
+        w2_cands = [r for k, r in p2.items() if k.startswith("wonm_2hop")]
+        l2_cands = [r for k, r in p2.items() if k.startswith("lora_2hop")]
+        pl_cands = [r for k, r in p2.items() if "perlayer" in k]
+        h2_best_wonm.append(max(r["hop2_direct_acc"] for r in w2_cands))
+        h2_perlayer.append(max(r["hop2_direct_acc"] for r in pl_cands))
+        h2_lora.append(max(r["hop2_direct_acc"] for r in l2_cands))
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.4))
+    w = 0.25
+    b1 = ax1.bar(x - w, seal_unseen, w, color="#f08c00", edgecolor="#222", lw=0.8, label="Best SEAL-LoRA")
+    b2 = ax1.bar(x,     sg_unseen,   w, color="#1971c2", edgecolor="#222", lw=0.8, label="SG-WONM (Raw Prose, No Gen)")
+    b3 = ax1.bar(x + w, sc_unseen,   w, color="#2b8a3e", edgecolor="#222", lw=0.8, label="SC-WONM (Shared Slot Bundle)")
+
+    for i in range(len(scales)):
+        ax1.text(b1[i].get_x() + w / 2, seal_unseen[i] + 1.0, f"{seal_unseen[i]:.1f}%\nKL={seal_kl[i]:.2f}",
+                 ha="center", va="bottom", fontsize=6.9, color="#b85d00", fontweight="bold")
+        ax1.text(b2[i].get_x() + w / 2, sg_unseen[i] + 1.0, f"{sg_unseen[i]:.1f}%",
+                 ha="center", va="bottom", fontsize=7.3, color="#1864ab", fontweight="bold")
+        ax1.text(b3[i].get_x() + w / 2, sc_unseen[i] + 1.0, f"{sc_unseen[i]:.1f}%\nKL={sc_kl[i]:.3f}",
+                 ha="center", va="bottom", fontsize=6.9, color="#2b8a3e", fontweight="bold")
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(scales, fontsize=9.0)
+    ax1.set_ylim(0, 74)
+    ax1.set_ylabel("Unseen Document -> QA F1 (%)")
+    ax1.set_title("Scaling Raw Document -> Unseen QA (N=80 Docs)\nSC-WONM Scales to 59.2% at 41x Lower KL than SEAL-LoRA", fontsize=9.6)
+    ax1.legend(loc="upper left", fontsize=7.6, framealpha=0.95)
+
+    w2 = 0.26
+    r1 = ax2.bar(x - w2, h2_lora,      w2, color="#e03131", edgecolor="#222", lw=0.8, label="Best LoRA (All 3 Configs = 0%)")
+    r2 = ax2.bar(x,      h2_perlayer,  w2, color="#1971c2", edgecolor="#222", lw=0.8, label="WONM Per-Layer All")
+    r3 = ax2.bar(x + w2, h2_best_wonm, w2, color="#2b8a3e", edgecolor="#222", lw=0.8, label="Best WONM Depth Policy")
+
+    for bars, col in [(r1, "#c92a2a"), (r2, "#1864ab"), (r3, "#2b8a3e")]:
+        for b in bars:
+            h = b.get_height()
+            ax2.text(b.get_x() + b.get_width() / 2, h + 1.2, f"{h:.1f}%",
+                     ha="center", va="bottom", fontsize=7.5, fontweight="bold", color=col)
+
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(scales, fontsize=9.0)
+    ax2.set_ylim(0, 72)
+    ax2.set_ylabel("2-Hop Direct Accuracy A -> C (%)")
+    ax2.set_title("Scaling Latent 2-Hop Composition (Novel A->B + Known B->C)\nWONM Scales 25% -> 37% -> 60% While LoRA Stays at 0.0%", fontsize=9.6)
+    ax2.legend(loc="upper left", fontsize=7.6, framealpha=0.95)
+
+    fig.tight_layout(w_pad=2.4)
+    save_both(fig, "fig6_wonm_3scale_doc_twohop")
+
+
 if __name__ == "__main__":
     fig1_pareto_100facts()
     fig2_crossformat()
     fig3_horizon1000()
     fig4_moe_scaling()
     fig5_doc_and_twohop()
+    fig6_3scale_doc_twohop()
     print("WONM figure pass complete!")

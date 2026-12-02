@@ -301,29 +301,36 @@ SC-WONM (Global) & global ($37\%$ last5) & 48.8\% & 42.8\% & 75.5\% (-23.4\%) & 
 SC-WONM (Mid-Only) & mid ($0\%$ last5) & 23.6\% & 15.5\% & 43.9\% (-55.5\%) & 53.0\% & 0.01138 \\
 \textbf{SC-WONM (Per-Layer All)} & \textbf{all ($17.6\%$ last5)} & \textbf{56.5\%} & \textbf{54.2\%} & 80.2\% (-18.7\%) & 54.4\% & \textbf{0.01047} \\
 \midrule
-\multicolumn{7}{l}{\textbf{Part 1B: Raw Document $\to$ Unseen QA (\texttt{Qwen/Qwen3-4B}, $N=80$, $k=512, s=0.35$)}} \\
+\multicolumn{7}{l}{\textbf{Part 1B: Raw Document $\to$ Unseen QA (\texttt{Qwen/Qwen3-4B}, $N=80$, base Known $97.2\%$, MMLU $72.3\%$)}} \\
 \midrule
-SEAL-LoRA (best) & all & 27.4\% & --- & (-62.7\% Known) & --- & 0.25870 \\
-\textbf{SG-WONM (Raw Doc, Zero Gen)} & per-layer all & 22.8\% & 23.1\% & \textbf{(-2.5\% Known)} & --- & \textbf{0.00398} \\
-\textbf{SC-WONM (Per-Layer All)} & \textbf{per-layer all} & \textbf{59.2\%} & \textbf{49.2\%} & --- & --- & \textbf{0.00630} \\
+Raw-Doc LoRA ($\text{mb}=8, 10^{-4}$) & all & 14.0\% & 13.1\% & 76.4\% (-21.4\%) & 73.7\% & 0.38057 \\
+SEAL-LoRA ($\text{mb}=8, 2\times 10^{-4}$) & all & 27.4\% & 25.0\% & 36.3\% (-62.7\%) & 63.5\% & 0.25873 \\
+\textbf{SG-WONM (Raw Doc, Zero Gen)} & per-layer all & 22.8\% & 23.1\% & \textbf{94.8\% (-2.5\%)} & 72.3\% & \textbf{0.00398} \\
+SC-WONM ($k=256, s=0.35$) & per-layer all & 49.4\% & 43.8\% & 85.8\% (-11.8\%) & 73.7\% & 0.00525 \\
+\textbf{SC-WONM ($k=512, s=0.35$)} & \textbf{per-layer all} & \textbf{59.2\%} & \textbf{49.2\%} & 84.6\% (-13.0\%) & \textbf{73.3\%} & \textbf{0.00633} \\
 \midrule
-\multicolumn{7}{l}{\textbf{Part 2: Latent 2-Hop Composition (\texttt{Qwen/Qwen3-1.7B}, $N=30$, novel $A\to B$ + known $B\to C$)}} \\
+\multicolumn{7}{l}{\textbf{Part 2: Latent 2-Hop Composition Across 3 Scales ($N=28$--$30$, novel $A\to B$ + known $B\to C$)}} \\
 \midrule
-\textbf{Method} & \textbf{Hop-1 Exact / Para} & \textbf{2-Hop Direct} & \textbf{2-Hop CoT} & \textbf{Bridge $B\to C$} & \textbf{Known F1} & \textbf{Exact WT KL} \\
+\textbf{Model / Method} & \textbf{Hop-1 Exact / Para} & \textbf{2-Hop Direct} & \textbf{2-Hop CoT} & \textbf{Bridge $B\to C$} & \textbf{Known F1} & \textbf{Exact WT KL} \\
 \midrule
-LoRA ($\text{bsz}=1, 2\times 10^{-5}$) & 3.3\% / 3.3\% & 0.0\% & 0.0\% & 73.3\% & 60.9\% & 0.04617 \\
-LoRA ($\text{mb}=8, 10^{-4}$) & 3.3\% / 3.3\% & 0.0\% & 0.0\% & 80.0\% & 36.5\% & 0.09161 \\
-WONM Mid-Only ($[25\%,75\%]$) & 23.3\% / 10.0\% & 3.3\% & 3.3\% & 93.3\% & 65.6\% & 0.00435 \\
-WONM Global-Late ($49.1\%$ last5) & 76.7\% / 73.3\% & 16.7\% & 23.3\% & \textbf{100.0\%} & \textbf{88.9\%} & \textbf{0.00278} \\
-\textbf{WONM Per-Layer All ($17.6\%$ last5)} & \textbf{90.0\% / 83.3\%} & \textbf{36.7\%} & \textbf{40.0\%} & \textbf{100.0\%} & 83.8\% & 0.00457 \\
+\texttt{Qwen2.5-0.5B}: Best LoRA ($\text{mb}=8$) & 50.0\% / 53.6\% & 0.0\% & 0.0\% & 10.7\%--25.0\% & 10.7\%--29.2\% & 0.42495 \\
+\texttt{Qwen2.5-0.5B}: \textbf{WONM} (global / per-layer) & \textbf{96.4\% / 92.9\%} & \textbf{25.0\%} & \textbf{21.4\%} & \textbf{92.9\%} & \textbf{81.6\%--83.6\%} & \textbf{0.01176} \\
+\midrule
+\texttt{Qwen3-1.7B}: LoRA ($\text{bsz}=1$ / $\text{mb}=8$) & 3.3\% / 3.3\% & 0.0\% & 0.0\% & 73.3\%--80.0\% & 36.5\%--60.9\% & 0.04617 \\
+\texttt{Qwen3-1.7B}: WONM Global-Late ($49.1\%$ last5) & 76.7\% / 73.3\% & 16.7\% & 23.3\% & \textbf{100.0\%} & \textbf{88.9\%} & \textbf{0.00278} \\
+\texttt{Qwen3-1.7B}: \textbf{WONM Per-Layer All} & \textbf{90.0\% / 83.3\%} & \textbf{36.7\%} & \textbf{40.0\%} & \textbf{100.0\%} & 83.8\% & 0.00457 \\
+\midrule
+\texttt{Qwen3-4B}: Best LoRA ($\text{mb}=8, 2\times 10^{-4}$) & 43.3\% / 33.3\% & 0.0\% & 13.3\% & 50.0\% & 34.0\% & 0.85162 \\
+\texttt{Qwen3-4B}: WONM Per-Layer ($s=0.45$) & \textbf{93.3\% / 90.0\%} & 46.7\% & 23.3\% & \textbf{100.0\%} & \textbf{90.9\%} & 0.00375 \\
+\texttt{Qwen3-4B}: \textbf{WONM Early-Mid ($[15\%,65\%]$)} & \textbf{93.3\% / 83.3\%} & \textbf{60.0\%} & \textbf{36.7\%} & \textbf{100.0\%} & 72.0\% & \textbf{0.00239} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\textwidth]{../figures/fig5_wonm_doc_and_twohop.pdf}
-  \caption{Breaking the two hardest barriers in continual learning (\texttt{Qwen/Qwen3-1.7B}): (Left) On $N=80$ raw documents with zero QA supervision, \texttt{SC-WONM} beats MIT SEAL-LoRA by $3.1\times$ on Unseen QA and $3.2\times$ on Paraphrase QA at $20\times$ lower exact WikiText KL divergence. (Right) On $N=30$ strict 2-hop chains, full-depth \texttt{per\_layer} WONM unlocks $36.7\%$ Direct / $40.0\%$ CoT 2-hop reasoning ($100\%$ bridge retention) vs.\ $0.0\%$ for LoRA.}
+  \includegraphics[width=\textwidth]{../figures/fig6_wonm_3scale_doc_twohop.pdf}
+  \caption{Cross-scale Document-to-QA and latent 2-hop composition across \texttt{Qwen2.5-0.5B-Instruct}, \texttt{Qwen3-1.7B}, and \texttt{Qwen3-4B}. (Left) \texttt{SC-WONM} scales from $30.2\% \to 56.5\% \to 59.2\%$ Unseen Doc-to-QA at $5.5\times$--$41\times$ lower exact WikiText KL than SEAL-LoRA. (Right) Latent 2-hop direct accuracy scales $25.0\% \to 36.7\% \to 60.0\%$ while all 9 LoRA configurations across all 3 scales stay at $0.0\%$.}
   \label{fig:doc2hop}
 \end{figure}
 

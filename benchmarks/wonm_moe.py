@@ -11,7 +11,7 @@ Key engineering innovation (Zero-Overhead Sparse-Delta Folding):
   - Injects a tiny ~2 MB trainable delta ONLY on the k=256..512 selected (layer, expert, neuron) slots
     during each fact's forward/backward, then folds delta directly into down_proj.data in-place!
   - Restores exact original weights between runs in <0.05s via a tiny undo ledger (<2 GB).
-  - Enables native BF16 continual learning of 30B–35B MoEs on 1x $4,000 DGX Spark (where Full-FT OOMs at 240+ GB!).
+  - Enables native BF16 continual learning of 30B-35B MoEs on 1x DGX Spark (where Full-FT OOMs at 240+ GB).
 """
 import os, re, sys, json, time, math, argparse
 import numpy as np
