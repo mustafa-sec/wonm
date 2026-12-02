@@ -5,6 +5,7 @@ Maps the complete Pareto frontier & causal ablations of Activation-Specificity
 Native Sparse Neuron Memory Finetuning, PLUS Cross-Format (Declarative -> Chat QA)
 generalization proof!
 """
+from pathlib import Path
 import os, re, sys, json, time, math, string, argparse
 import numpy as np
 import torch
@@ -330,7 +331,7 @@ def run_experiment_block(model, tok, snap, splits, bg_stats, mmlu_items, wt_val_
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3-4B")
-    ap.add_argument("--workdir", default="/workspace/cl-breakthrough")
+    ap.add_argument("--workdir", default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument("--n-train", type=int, default=100)
     ap.add_argument("--steps-per-fact", type=int, default=3)
     args = ap.parse_args()

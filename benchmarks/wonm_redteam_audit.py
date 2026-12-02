@@ -41,6 +41,7 @@ active experiment scripts:
 Usage:
   python3 wonm_redteam_audit.py --model Qwen/Qwen3-4B --suite all --n-train 100 --seed 42
 """
+from pathlib import Path
 import argparse
 import json
 import math
@@ -969,7 +970,7 @@ def eval_redteam(
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3-4B")
-    ap.add_argument("--workdir", default="/workspace/cl-breakthrough")
+    ap.add_argument("--workdir", default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument("--n-train", type=int, default=100)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--mmlu-per-subject", type=int, default=10, help="10 -> 570 stratified items across 57 subjects")

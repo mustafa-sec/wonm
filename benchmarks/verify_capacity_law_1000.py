@@ -12,6 +12,7 @@ Predictions tested here across t = 100 -> 250 -> 500 -> 750 -> 1000:
   2. k=64,  c=1 (21.5% fill at t=1000!) -> ultra-low forgetting (<5%) through 1,000 sequential facts!
   3. k=256, c=4 (21.5% capacity fill) -> tests bounded multi-write capacity scaling vs write-once!
 """
+from pathlib import Path
 import os, json, time, math, argparse
 import numpy as np
 import torch
@@ -27,7 +28,7 @@ from scale_1000_qwen3_4b import eval_checkpoint
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3-4B")
-    ap.add_argument("--workdir", default="/workspace/cl-breakthrough")
+    ap.add_argument("--workdir", default=str(Path(__file__).resolve().parent.parent))
     args = ap.parse_args()
 
     tag = args.model.replace("/", "_").lower()

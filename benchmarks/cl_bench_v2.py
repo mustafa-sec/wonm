@@ -15,6 +15,7 @@ Strict zero-replay sequential continual learning Pareto suite with:
        - Tests both Pure Value-Only & Null-Space Key-Locked variants
        - Tests Zero-External-Corpus Online-Only variant!
 """
+from pathlib import Path
 import os, re, sys, json, time, math, string, argparse
 from collections import Counter
 import numpy as np
@@ -595,14 +596,14 @@ def restore_state(model, snap: dict):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3-4B")
-    ap.add_argument("--workdir", default="/workspace/cl-breakthrough")
+    ap.add_argument("--workdir", default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument("--n-train", type=int, default=100)
     ap.add_argument("--steps-per-fact", type=int, default=3)
     ap.add_argument("--train-mode", default="qa_chat", choices=["qa_chat", "declarative"])
     ap.add_argument("--top-k", type=int, default=1024)
     ap.add_argument("--no-gsm", action="store_true")
     ap.add_argument("--suite", default="v2", choices=["v2", "crossformat"])
-    ap.add_argument("--out", default="/workspace/cl-breakthrough/results/killtest_v2_qwen3_4b.json")
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "results" / "killtest_v2_qwen3_4b.json"))
     args = ap.parse_args()
 
     tag = args.model.replace("/", "_").lower()

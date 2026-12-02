@@ -11,6 +11,7 @@ Stage 1:
             - TriviaQA-Known (200), NaturalQuestions (300), MMLU-285, WikiText PPL
             - Clean zero-truncation GSM8K (max_new_tokens=512, N=64) at t=0 and t=1000!
 """
+from pathlib import Path
 import os, re, sys, json, time, math, argparse
 import numpy as np
 import torch
@@ -461,7 +462,7 @@ def run_horizon_1000(model, tok, snap, stream_1000, splits, bg_stats, mmlu_items
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3-4B")
-    ap.add_argument("--workdir", default="/workspace/cl-breakthrough")
+    ap.add_argument("--workdir", default=str(Path(__file__).resolve().parent.parent))
     args = ap.parse_args()
 
     tag = args.model.replace("/", "_").lower()

@@ -2,8 +2,8 @@
 """
 Auto-Figure Generator for WONM (Write-Once Native Memory) Paper.
 Reads archived JSON results in results/
-and generates crisp publication-ready PNG + PDF figures in cl-breakthrough/figures/.
-Automatically detects and plots 1,000-fact horizon and MoE scaling curves once available!
+and generates publication-ready PNG + PDF figures in figures/.
+Automatically detects and plots 1,000-fact horizon and MoE scaling curves once available.
 """
 import glob
 import json
@@ -406,44 +406,46 @@ def fig6_3scale_doc_twohop():
         h2_perlayer.append(max(r["hop2_direct_acc"] for r in pl_cands))
         h2_lora.append(max(r["hop2_direct_acc"] for r in l2_cands))
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.8, 4.4))
-    w = 0.25
-    b1 = ax1.bar(x - w, seal_unseen, w, color="#f08c00", edgecolor="#222", lw=0.8, label="Best SEAL-LoRA")
-    b2 = ax1.bar(x,     sg_unseen,   w, color="#1971c2", edgecolor="#222", lw=0.8, label="SG-WONM (Raw Prose, No Gen)")
-    b3 = ax1.bar(x + w, sc_unseen,   w, color="#2b8a3e", edgecolor="#222", lw=0.8, label="SC-WONM (Shared Slot Bundle)")
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.4, 4.7))
+    w = 0.24
+    sep = 0.27
+    b1 = ax1.bar(x - sep, seal_unseen, w, color="#f08c00", edgecolor="#222", lw=0.8, label="Best SEAL-LoRA")
+    b2 = ax1.bar(x,       sg_unseen,   w, color="#1971c2", edgecolor="#222", lw=0.8, label="SG-WONM (Raw Prose, No Gen)")
+    b3 = ax1.bar(x + sep, sc_unseen,   w, color="#2b8a3e", edgecolor="#222", lw=0.8, label="SC-WONM (Shared Slot Bundle)")
 
     for i in range(len(scales)):
         ax1.text(b1[i].get_x() + w / 2, seal_unseen[i] + 1.0, f"{seal_unseen[i]:.1f}%\nKL={seal_kl[i]:.2f}",
-                 ha="center", va="bottom", fontsize=6.6, color="#b85d00", fontweight="bold")
+                 ha="center", va="bottom", fontsize=7.6, color="#b85d00", fontweight="bold")
         ax1.text(b2[i].get_x() + w / 2, sg_unseen[i] + 1.0, f"{sg_unseen[i]:.1f}%",
-                 ha="center", va="bottom", fontsize=6.8, color="#1864ab", fontweight="bold")
+                 ha="center", va="bottom", fontsize=7.6, color="#1864ab", fontweight="bold")
         ax1.text(b3[i].get_x() + w / 2, sc_unseen[i] + 1.0, f"{sc_unseen[i]:.1f}%\nKL={sc_kl[i]:.3f}",
-                 ha="center", va="bottom", fontsize=6.6, color="#2b8a3e", fontweight="bold")
+                 ha="center", va="bottom", fontsize=7.6, color="#2b8a3e", fontweight="bold")
 
     ax1.set_xticks(x)
-    ax1.set_xticklabels(scales, fontsize=8.6)
-    ax1.set_ylim(0, 74)
+    ax1.set_xticklabels(scales, fontsize=8.8)
+    ax1.set_ylim(0, 76)
     ax1.set_ylabel("Unseen Document -> QA F1 (%)")
-    ax1.set_title("Raw Document -> Unseen QA Across 4 Models / 2 Families (N=80)\nSC-WONM Beats SEAL-LoRA Everywhere at 5.5x-41x Lower KL", fontsize=9.4)
-    ax1.legend(loc="upper left", fontsize=7.5, framealpha=0.95)
+    ax1.set_title("Raw Document -> Unseen QA Across 4 Models / 2 Families (N=80)\nSC-WONM Beats SEAL-LoRA Everywhere at 5.5x-41x Lower KL", fontsize=9.5)
+    ax1.legend(loc="upper left", fontsize=7.8, framealpha=0.95)
 
-    w2 = 0.26
-    r1 = ax2.bar(x - w2, h2_lora,      w2, color="#e03131", edgecolor="#222", lw=0.8, label="Best LoRA (KL up to 0.85)")
-    r2 = ax2.bar(x,      h2_perlayer,  w2, color="#1971c2", edgecolor="#222", lw=0.8, label="WONM Per-Layer All")
-    r3 = ax2.bar(x + w2, h2_best_wonm, w2, color="#2b8a3e", edgecolor="#222", lw=0.8, label="Best WONM Depth Policy")
+    w2 = 0.24
+    sep2 = 0.27
+    r1 = ax2.bar(x - sep2, h2_lora,      w2, color="#e03131", edgecolor="#222", lw=0.8, label="Best LoRA (KL up to 0.85)")
+    r2 = ax2.bar(x,        h2_perlayer,  w2, color="#1971c2", edgecolor="#222", lw=0.8, label="WONM Per-Layer All")
+    r3 = ax2.bar(x + sep2, h2_best_wonm, w2, color="#2b8a3e", edgecolor="#222", lw=0.8, label="Best WONM Depth Policy")
 
     for bars, col in [(r1, "#c92a2a"), (r2, "#1864ab"), (r3, "#2b8a3e")]:
         for b in bars:
             h = b.get_height()
             ax2.text(b.get_x() + b.get_width() / 2, h + 1.2, f"{h:.0f}%" if h > 0 else "0%",
-                     ha="center", va="bottom", fontsize=7.3, fontweight="bold", color=col)
+                     ha="center", va="bottom", fontsize=7.8, fontweight="bold", color=col)
 
     ax2.set_xticks(x)
-    ax2.set_xticklabels(scales, fontsize=8.5)
+    ax2.set_xticklabels(scales, fontsize=8.8)
     ax2.set_ylim(0, 72)
     ax2.set_ylabel("2-Hop Direct Accuracy A -> C (%)")
-    ax2.set_title("Latent 2-Hop Composition Across 4 Models / 2 Families\nWONM Scales to 60.0% at 180x-232x Lower KL than LoRA", fontsize=9.4)
-    ax2.legend(loc="upper left", fontsize=7.6, framealpha=0.95)
+    ax2.set_title("Latent 2-Hop Composition Across 4 Models / 2 Families\nWONM Scales to 60.0% at 20x-356x Lower KL than Mini-Batch LoRA", fontsize=9.5)
+    ax2.legend(loc="upper left", fontsize=7.8, framealpha=0.95)
 
     fig.tight_layout(w_pad=2.4)
     save_both(fig, "fig6_wonm_3scale_doc_twohop")
@@ -458,7 +460,7 @@ def fig7_redteam_audit():
     qa = {r["name"]: r for r in data["modes"].get("qa_paraphrase", [])}
     dq = {r["name"]: r for r in data["modes"].get("doc_to_qa", [])}
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.8, 4.5))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.6, 4.7))
 
     # Panel A: Zero-Overlap Paraphrase QA Pareto (Known Forgetting vs Paraphrase F1)
     qa_pick = [
@@ -514,25 +516,30 @@ def fig7_redteam_audit():
     ]
     dq_order = [(k, lbl) for k, lbl in dq_order if k in dq]
     x2 = np.arange(len(dq_order))
-    w = 0.36
+    w = 0.34
+    sep = 0.20
     ex_v = [dq[k]["exact_new_f1"] for k, _ in dq_order]
     pa_v = [dq[k]["paraphrase_f1"] for k, _ in dq_order]
     fg_v = [dq[k]["known_forget_pct"] for k, _ in dq_order]
 
-    b1 = ax2.bar(x2 - w / 2, ex_v, w, color="#1971c2", edgecolor="#222", lw=0.8, label="Unseen Exact Q F1 (%)")
-    b2 = ax2.bar(x2 + w / 2, pa_v, w, color="#2b8a3e", edgecolor="#222", lw=0.8, label="Unseen Paraphrase Q F1 (%)")
+    b1 = ax2.bar(x2 - sep, ex_v, w, color="#1971c2", edgecolor="#222", lw=0.8, label="Unseen Exact Q F1 (%)")
+    b2 = ax2.bar(x2 + sep, pa_v, w, color="#2b8a3e", edgecolor="#222", lw=0.8, label="Unseen Paraphrase Q F1 (%)")
     for i, (be, bp, fg) in enumerate(zip(b1, b2, fg_v)):
-        ax2.text(be.get_x() + w / 2, be.get_height() + 0.4, f"{be.get_height():.1f}",
-                 ha="center", va="bottom", fontsize=6.7, fontweight="bold", color="#1864ab")
-        ax2.text(bp.get_x() + w / 2, bp.get_height() + 0.4, f"{bp.get_height():.1f}",
-                 ha="center", va="bottom", fontsize=6.7, fontweight="bold", color="#2b8a3e")
-        top_y = max(be.get_height(), bp.get_height()) + 2.3
-        ax2.text(x2[i], top_y, f"-{fg:.1f}%", ha="center", va="bottom", fontsize=6.8,
+        he, hp = be.get_height(), bp.get_height()
+        # Stagger slightly when paired bars are nearly equal in height so labels never touch
+        ye = he + 0.45
+        yp = hp + (1.45 if abs(he - hp) < 1.3 and hp >= he else 0.45)
+        ax2.text(be.get_x() + w / 2 - 0.03, ye, f"{he:.1f}",
+                 ha="center", va="bottom", fontsize=6.6, fontweight="bold", color="#1864ab")
+        ax2.text(bp.get_x() + w / 2 + 0.03, yp, f"{hp:.1f}",
+                 ha="center", va="bottom", fontsize=6.6, fontweight="bold", color="#2b8a3e")
+        top_y = max(ye, yp) + 1.9
+        ax2.text(x2[i], top_y, f"-{fg:.1f}%", ha="center", va="bottom", fontsize=7.1,
                  color="#c92a2a" if fg > 10 else "#2b8a3e", fontweight="bold")
 
     ax2.set_xticks(x2)
-    ax2.set_xticklabels([lbl for _, lbl in dq_order], fontsize=7.8)
-    ax2.set_ylim(0, 24)
+    ax2.set_xticklabels([lbl for _, lbl in dq_order], fontsize=8.0)
+    ax2.set_ylim(0, 25)
     ax2.set_ylabel("Held-Out Chat QA Recall (F1 %)")
     ax2.set_title("Red-Team Audit: Raw Wikipedia Passages -> Unseen QA (N=100)\nTop Labels = Known Forgetting (WONM: -0.8% to -2.9% vs -18% to -29%)", fontsize=9.0)
     ax2.legend(loc="upper left", fontsize=7.6, framealpha=0.95)

@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use WONM (Write-Once Native Memory) in your research, please cite it as below."
+title: "You Don't Need Memory Layers: Zero-Forgetting Continual Learning in Standard Pretrained LLMs and MoEs via Write-Once Native Memory"
+type: software
+authors:
+  - family-names: "Ahmed"
+    given-names: "Mustafa"
+    affiliation: "Independent Researcher"
+version: "0.2.0"
+date-released: "2026-12-02"
+license: "MIT"
+repository-code: "https://github.com/mustafa-sec/wonm"
+url: "https://github.com/mustafa-sec/wonm"
+abstract: "Write-Once Native Memory (WONM) is a drop-in, zero-replay, zero-extra-parameter continual learning algorithm that updates frozen-key feed-forward W_down columns natively inside off-the-shelf pretrained LLMs and fine-grained Mixture-of-Experts checkpoints."
+keywords:
+  - "continual learning"
+  - "catastrophic forgetting"
+  - "large language models"
+  - "mixture of experts"
+  - "sparse memory"
+  - "key-value memory"
+  - "pytorch"
+preferred-citation:
+  type: article
+  authors:
+    - family-names: "Ahmed"
+      given-names: "Mustafa"
+      affiliation: "Independent Researcher"
+  title: "You Don't Need Memory Layers: Zero-Forgetting Continual Learning in Standard Pretrained LLMs and MoEs via Write-Once Native Memory"
+  year: 2026
+  url: "https://github.com/mustafa-sec/wonm"

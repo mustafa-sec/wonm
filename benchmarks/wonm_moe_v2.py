@@ -26,6 +26,7 @@ Upgrades over `wonm_moe.py` (fixing all pre-flight bugs & reviewer vulnerabiliti
 
 Zero conflict with `wonm_moe.py`; writes to `results/wonm_moe_v2_<tag>_n<N>.json`.
 """
+from pathlib import Path
 import argparse
 import inspect
 import json
@@ -818,7 +819,7 @@ def run_live_dry_check(model, tok, ctrl: MoEWONMControllerV2):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3-30B-A3B-Instruct-2507")
-    ap.add_argument("--workdir", default="/workspace/cl-breakthrough")
+    ap.add_argument("--workdir", default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument("--n-train", type=int, default=1000)
     ap.add_argument("--checkpoints", default="100,250,500,1000")
     ap.add_argument("--steps-per-fact", type=int, default=3)
@@ -835,7 +836,7 @@ def main():
     checkpoints = [int(x) for x in args.checkpoints.split(",") if int(x) <= args.n_train]
 
     t0 = time.time()
-    print(f"Loading MoE {args.model} in BF16 on Spark...", flush=True)
+    print(f"Loading MoE {args.model} in BF16 on GPU...", flush=True)
     model, tok = load_hf_model_and_tok(args.model)
     print(f"Loaded in {time.time()-t0:.1f}s, VRAM={torch.cuda.memory_allocated()/1e9:.2f}GB", flush=True)
 

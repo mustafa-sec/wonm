@@ -4,12 +4,13 @@
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{graphicx}
-\usepackage{hyperref}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage{xcolor}
 \usepackage{microtype}
 \usepackage{natbib}
+\usepackage{placeins}
+\usepackage{hyperref}
 
 \hypersetup{
   colorlinks=true,
@@ -28,7 +29,7 @@
   \texttt{https://github.com/mustafa-sec/wonm}
 }
 
-\date{December 2026 \quad \textit{(Working Preprint --- Zenodo Release Draft)}}
+\date{December 2026}
 
 \begin{document}
 \maketitle
@@ -36,9 +37,9 @@
 \begin{abstract}
 Catastrophic forgetting remains a central barrier to deploying Large Language Models (LLMs) that continuously absorb new facts and skills after pretraining. Recently, \emph{Sparse Memory Finetuning} (SMF) demonstrated that restricting gradient updates to sparse, TF-IDF-selected slots inside specialized Product-Key Memory (PKM) layers sharply reduces forgetting compared to LoRA and full fine-tuning. However, SMF and its 2026 follow-ups require pretraining or retrofitting explicit external memory modules, leaving standard off-the-shelf LLMs and Mixture-of-Experts (MoE) checkpoints unable to use them without architectural surgery.
 
-In this work, we show that \textbf{standard pretrained SwiGLU, GeGLU, and $\text{ReLU}^2$ feed-forward layers---and especially fine-grained MoEs---already function as multi-million-slot sparse key-value memory banks} ($350\text{K}$ native slots in dense Qwen3-4B; $2.70\text{M}$--$4.72\text{M}$ router-gated slots in Gemma-4-26B-A4B and Qwen3-30B-A3B), complementing our companion finding that frontier 2.8T MoEs naturally exhibit $88.6\%$--$99.6\%$ deep activation sparsity~\citep{ahmed2026kimispark}. We formally characterize both the frozen-key interference bound (Proposition~\ref{prop:bound}) and the saturation-induced gradient-amplification cliff (Proposition~\ref{prop:saturation}), and introduce \textbf{Write-Once Native Memory (WONM)}, a drop-in, zero-replay, zero-extra-parameter continual learning algorithm combining \emph{Online Stream-IDF specificity}, \emph{background hub shielding}, \emph{write-once slot locking with soft capacity rollover}, and \emph{clipped per-layer RMS-scaled trust-region sparse SGD} on frozen-key $W_{\text{down}}$ columns, alongside \textbf{Sparse-Delta Folding} for zero-gradient-buffer BF16 updates of 30B+ MoEs on a single 128\,GB GPU.
+In this work, we show that \textbf{standard pretrained SwiGLU, GeGLU, and $\text{ReLU}^2$ feed-forward layers, and especially fine-grained MoEs, already function as multi-million-slot sparse key-value memory banks} ($350\text{K}$ native slots in dense Qwen3-4B and $2.70\text{M}$--$4.72\text{M}$ router-gated slots in Gemma-4-26B-A4B and Qwen3-30B-A3B), complementing our companion finding that frontier 2.8T MoEs naturally exhibit $88.6\%$--$99.6\%$ deep activation sparsity~\citep{ahmed2026kimispark}. We formally characterize both the single-layer frozen-key interference bound (Proposition~\ref{prop:bound}) and the saturation-induced gradient-amplification cliff (Proposition~\ref{prop:saturation}), and introduce \textbf{Write-Once Native Memory (WONM)}, a drop-in, zero-replay, zero-extra-parameter continual learning algorithm combining \emph{Online Stream-IDF specificity}, \emph{background hub shielding}, \emph{write-once slot locking with soft capacity rollover}, and \emph{clipped per-layer RMS-scaled trust-region sparse SGD} on frozen-key $W_{\text{down}}$ columns, alongside \textbf{Sparse-Delta Folding} for zero-gradient-buffer BF16 updates of 30B+ MoEs on a single 128\,GB unified-memory GPU (121\,GiB usable).
 
-Across $1{,}000$ sequential strictly-unknown facts on stock \texttt{Qwen/Qwen3-4B} with zero replay, WONM validates our Memory Capacity Law: $k=64$ ($21.5\%$ fill) retains \textbf{78.0\% New F1} at only \textbf{-4.0\% Known forgetting} (\textbf{93.8\% GSM8K}, \textbf{73.0\% MMLU}), $k=128$ reaches \textbf{80.9\%--82.5\% New F1} (\textbf{73.5\% Early-100}, \textbf{3.8$\times$ LoRA}), and clipped per-layer WONM boosts plasticity to \textbf{92.3\% at $t=250$} and \textbf{89.5\% at $t=500$} (\textbf{91.2\% Early-100}), while soft rollover rescues saturated $86\%$-fill $t=1{,}000$ from $14.0\% \to 61.5\%$---all versus \textbf{46.0\% Full-FT} ($-17.4\%$ Known) and \textbf{34.9\% LoRA} ($-24.7\%$ Known). Beyond QA pairs, on unstructured raw documents ($N=80$, zero QA supervision), Self-Consolidated WONM (\texttt{SC-WONM}) achieves \textbf{56.5\%} (\texttt{Qwen3-1.7B}) and \textbf{59.2\%} (\texttt{Qwen3-4B}) Unseen Doc-to-QA F1 versus \textbf{18.5\%--27.4\%} for SEAL-LoRA at \textbf{20$\times$--41$\times$ lower exact full-vocabulary WikiText KL divergence} ($0.0063$--$0.0105$ vs.\ $0.213$--$0.259$), while zero-generation Surprise-Gated WONM (\texttt{SG-WONM}) reaches \textbf{22.8\%/23.1\%} at just \textbf{-2.5\% Known} ($\mathrm{KL}=0.00398$). Finally, on strict 2-hop composition ($A\to B$ injected, pretrained $B\to C$, tested on unseen $A\to C$), per-layer depth allocation unlocks \textbf{36.7\% Direct / 40.0\% CoT 2-hop accuracy} (\textbf{100\% bridge retention}) versus \textbf{0.0\% for LoRA} and \textbf{2.2$\times$ late-only WONM}.
+Across three independent stream orderings on \texttt{Qwen/Qwen3-4B} ($N=100$, \texttt{MMLU-570}), WONM achieves \textbf{$86.0 \pm 0.04\%$ New F1} at just \textbf{$-2.9 \pm 0.5\%$ Known forgetting} ($8.7\times$ lower forgetting than mini-batch LoRA and $19.5\times$ lower exact full-vocabulary WikiText KL). Across $1{,}000$ sequential strictly-unknown facts with zero replay, WONM validates our Memory Capacity Law: $k=64$ ($21.5\%$ fill) retains \textbf{78.0\% New F1} at only \textbf{-4.0\% Known forgetting} (\textbf{93.8\% GSM8K}, \textbf{73.0\% MMLU}), $k=128$ reaches \textbf{80.9\%--82.5\% New F1} (\textbf{73.5\% Early-100}, \textbf{3.8$\times$ LoRA}), clipped per-layer WONM boosts plasticity to \textbf{92.3\% at $t=250$} and \textbf{89.5\% at $t=500$} (\textbf{91.2\% Early-100}), and soft rollover rescues saturated $86\%$-fill $t=1{,}000$ from $14.0\% \to 61.5\%$, compared to \textbf{46.0\% Full-FT} ($-17.4\%$ Known) and \textbf{34.9\% LoRA} ($-24.7\%$ Known). Across a 34-configuration red-team audit against mini-batch LoRA, L2-SP, LiT, and dense null-space projection, WONM leads on both zero-overlap paraphrases (\textbf{63.5\% Para F1} at $-3.8\%$ to $-6.7\%$ Known forgetting) and raw Wikipedia passages (\textbf{15.5\% Para F1} at $-0.8\%$ to $-2.9\%$ Known forgetting). Finally, across four models and two families (\texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-1.7B} [Llama], \texttt{Qwen3-1.7B}, and \texttt{Qwen3-4B}), Self-Consolidated WONM (\texttt{SC-WONM}) beats SEAL-LoRA everywhere (\textbf{30.2\%--59.2\%} vs.\ \textbf{18.5\%--27.4\%} Unseen Doc-to-QA F1 at \textbf{5.5$\times$--41$\times$ lower exact WikiText KL}), zero-generation \texttt{SG-WONM} reaches \textbf{22.8\%/23.1\%} on 4B at just \textbf{-2.5\% Known}, and depth-allocated 2-hop composition scales to \textbf{60.0\% Direct} (\textbf{36.7\% CoT}) on \texttt{Qwen3-4B} with \textbf{92.9\%--100\% bridge retention} at \textbf{20$\times$--356$\times$ lower KL than mini-batch LoRA}.
 \end{abstract}
 
 \section{Introduction}
@@ -46,103 +47,116 @@ Across $1{,}000$ sequential strictly-unknown facts on stock \texttt{Qwen/Qwen3-4
 
 Deploying language models in dynamic environments requires updating parametric knowledge and skills sequentially without repeating full pretraining or maintaining unbounded replay buffers. Standard full fine-tuning (Full-FT) and Low-Rank Adaptation (LoRA)~\citep{hu2022lora} modify densely shared subspaces across layers, causing severe interference across tasks and rapid degradation of previously mastered facts, reasoning, and language modeling~\citep{kirkpatrick2017ewc,zheng2025spurious}.
 
-A major recent milestone, \emph{Sparse Memory Finetuning} (SMF)~\citep{lin2025smf}, showed that isolating updates to a tiny subset of TF-IDF-selected slots in explicit 1M-slot Product-Key Memory (PKM) layers reduces NaturalQuestions forgetting from $71\%$--$89\%$ down to $11\%$. Follow-up works in 2026~\citep{goyal2026improvingsmf,gupta2026smfalternative} improved slot-selection criteria via KL divergence and open-sourced retrofitting pipelines---yet \emph{all} assume standard pretrained MLP/SwiGLU layers are too dense and inseparable to serve as memory banks directly, requiring custom pretraining or grafted memory modules. Similarly, test-time self-editing methods such as SEAL~\citep{zweiger2025seal} synthesize Q\&A views from raw documents before applying LoRA, which improves document transfer but still suffers severe catastrophic forgetting and distribution drift over sequential streams. Conversely, sparse-coordinate methods such as LiT~\citep{lei2026lit} demonstrated that updating uniformly random coordinate subsets beats LoRA on multi-task benchmarks, but leave open how to prevent collision and collateral forgetting during high-volume sequential fact acquisition.
+A major recent milestone, \emph{Sparse Memory Finetuning} (SMF)~\citep{lin2025smf}, showed that isolating updates to a tiny subset of TF-IDF-selected slots in explicit 1M-slot Product-Key Memory (PKM) layers reduces NaturalQuestions forgetting from $71\%$--$89\%$ down to $11\%$. Follow-up works in 2026~\citep{goyal2026improvingsmf,gupta2026smfalternative} improved slot-selection criteria via KL divergence and open-sourced retrofitting pipelines, yet \emph{all} assume standard pretrained MLP/SwiGLU layers are too dense and inseparable to serve as memory banks directly, requiring custom pretraining or grafted memory modules. Similarly, test-time self-editing methods such as SEAL~\citep{zweiger2025seal} synthesize Q\&A views from raw documents before applying LoRA, which improves document transfer but still suffers severe catastrophic forgetting and distribution drift over sequential streams. Conversely, sparse-coordinate methods such as LiT~\citep{lei2026lit} demonstrated that updating uniformly random coordinate subsets beats LoRA on multi-task benchmarks, but leave open how to prevent collision and collateral forgetting during high-volume sequential fact acquisition.
 
 We challenge the premise that continual learning requires custom memory layers. Building on the key-value memory view of transformer FFNs~\citep{geva2021transformer}, mechanistic evidence that continual forgetting concentrates in mid-to-deep FFNs and MoEs~\citep{lundstrom2026mechanistic}, and our companion structural study showing that frontier 2.8T MoEs naturally exhibit $88.6\%$--$99.6\%$ deep layer activation sparsity~\citep{ahmed2026kimispark}, we ask:
 \begin{quote}
-\emph{Can off-the-shelf pretrained LLMs and fine-grained MoEs perform near-zero-forgetting continual learning---including raw-document assimilation and 2-hop compositional reasoning---natively inside their existing $W_{\text{down}}$ columns with zero architectural changes, zero extra inference parameters, and zero data replay?}
+\emph{Can off-the-shelf pretrained LLMs and fine-grained MoEs achieve near-zero-forgetting continual learning, including raw-document assimilation and 2-hop compositional reasoning, natively inside their existing $W_{\text{down}}$ columns with zero architectural changes, zero extra inference parameters, and zero data replay?}
 \end{quote}
 
 We answer in the affirmative and make five contributions:
 \begin{enumerate}
-  \item \textbf{Empirical Anatomy \& Theory of Native FFN/MoE Memory:} On stock \texttt{Qwen3-4B} ($350{,}208$ SwiGLU slots), the top $256$ fact-specific neurons ($0.07\%$ of the model) fire $161.5\times$ stronger on a target fact than on WikiText-103 background ($64.7\times$ selectivity, touching just $0.013\%$ of background energy). We prove an exact frozen-key covariance decomposition and sparsity-tightened MoE interference bound (Proposition~\ref{prop:bound}), and derive the write-once saturation / gradient-amplification cliff governing capacity scaling (Proposition~\ref{prop:saturation}).
-  \item \textbf{Write-Once Native Memory (WONM v2):} We diagnose four failure modes of naive sparse MLP fine-tuning---static-corpus IDF collisions, Adam overshoot, dead-neuron gradient amplification near slot saturation, and late-layer output monopoly---and solve all four in a drop-in PyTorch library (\texttt{wonm.py}, Algorithm~\ref{alg:wonm}).
-  \item \textbf{Experimental Proof of the Memory Capacity Law at $t=1{,}000$:} On stock \texttt{Qwen3-4B} with zero replay, tuning slot fill $\rho(N) = Nk / ((1-q)C_{\max}M_{\text{slots}})$ completely eliminates the $t=1{,}000$ cliff ($14.0\% \to 80.9\%$--$83.1\%$ New F1; $-4.0\%$ Known forgetting at $k=64$), while clipped per-layer budgeting lifts mid-horizon plasticity to $89.5\%$--$92.3\%$ and soft rollover rescues saturated $86\%$-fill streams ($14.0\% \to 61.5\%$).
-  \item \textbf{Raw Document-to-QA (\texttt{SG-WONM}/\texttt{SC-WONM}) \& Latent 2-Hop Composition:} Distributing write-once slots across full transformer depth (\texttt{per\_layer}) solves both raw-prose transfer (beating SEAL-LoRA by $2.2\times$--$3.1\times$ at $20\times$--$41\times$ lower exact WikiText KL) and latent 2-hop reasoning ($36.7\%$ Direct / $40.0\%$ CoT vs.\ $0.0\%$ LoRA).
-  \item \textbf{Zero-Gradient-Buffer Sparse-Delta Folding for 30B+ MoEs:} Keeping all $50$--$70\text{ GB}$ of MoE weights frozen while computing exact sparse gradients ($\max|\Delta g| = 1.40\times 10^{-9}$) solely on $k$ claimed $(l,e,j)$ slots unlocks native BF16 continual learning of 30B+ MoEs on a single $128\text{ GB}$ desktop GPU.
+  \item \textbf{Empirical Anatomy \& Theory of Native FFN/MoE Memory:} On stock \texttt{Qwen3-4B} ($350{,}208$ SwiGLU slots), the top $256$ fact-specific neurons ($0.07\%$ of the model) fire $161.5\times$ stronger on a target fact than on WikiText-103 background ($64.7\times$ selectivity, touching just $0.013\%$ of background energy). We prove an exact single-layer frozen-key covariance decomposition and sparsity-tightened MoE interference bound (Proposition~\ref{prop:bound}), and derive the write-once saturation and gradient-amplification cliff governing capacity scaling (Proposition~\ref{prop:saturation}).
+  \item \textbf{Write-Once Native Memory (WONM v2):} We diagnose four failure modes of naive sparse MLP fine-tuning (static-corpus IDF collisions, Adam overshoot, dead-neuron gradient amplification near slot saturation, and late-layer output monopoly) and solve all four in a drop-in PyTorch library (\texttt{wonm.py}, Algorithm~\ref{alg:wonm}).
+  \item \textbf{Experimental Proof of the Memory Capacity Law at $t=1{,}000$:} On stock \texttt{Qwen3-4B} with zero replay, tuning slot fill $\rho(N) = Nk / (q\,C_{\max}\,M_{\text{slots}})$ completely eliminates the $t=1{,}000$ cliff ($14.0\% \to 80.9\%$--$83.1\%$ New F1 and $-4.0\%$ Known forgetting at $k=64$), while clipped per-layer budgeting lifts mid-horizon plasticity to $89.5\%$--$92.3\%$ and soft rollover rescues saturated $86\%$-fill streams ($14.0\% \to 61.5\%$). Across three random stream orderings at $N=100$, WONM achieves $86.0 \pm 0.04\%$ New F1 at $-2.9 \pm 0.5\%$ Known forgetting ($8.7\times$ lower than mini-batch LoRA).
+  \item \textbf{Raw Document-to-QA, Latent 2-Hop Composition, and 34-Config Red-Team Audit:} Distributing write-once slots across transformer depth solves raw-prose transfer across four models and two families (beating SEAL-LoRA at $5.5\times$--$41\times$ lower exact WikiText KL), unlocks latent 2-hop reasoning up to $60.0\%$ Direct on \texttt{Qwen3-4B} ($36.7\%$ Direct / $40.0\%$ CoT on \texttt{Qwen3-1.7B} vs.\ $0.0\%$ LoRA), and strictly dominates mini-batch LoRA, L2-SP, LiT, and dense null-space projection on both zero-overlap paraphrases and raw Wikipedia passages.
+  \item \textbf{Zero-Gradient-Buffer Sparse-Delta Folding for 30B+ MoEs:} Keeping all $50$--$70\text{ GB}$ of MoE weights frozen while computing exact sparse gradients ($\max|\Delta g| = 1.40\times 10^{-9}$) solely on $k$ claimed $(l,e,j)$ slots unlocks native BF16 continual learning of 30B+ MoEs on a single $128\text{ GB}$ unified-memory GPU ($121\text{ GiB}$ usable).
 \end{enumerate}
 
 \section{Related Work}
 \label{sec:related}
 
 \paragraph{Sparse Memory Finetuning and Self-Adapting LLMs.}
-\citet{lin2025smf} introduced TF-IDF-masked updates over custom PKM memory layers; \citet{goyal2026improvingsmf} and \citet{gupta2026smfalternative} replaced TF-IDF with KL-divergence surprise scoring and retrofitted memory layers onto Qwen-2.5-0.5B. WONM eliminates external memory layers entirely and replaces static pretraining-corpus IDF with online stream-IDF plus write-once/soft-rollover locking. For raw documents, SEAL~\citep{zweiger2025seal} trains models via self-generated synthetic edits applied with LoRA; our \texttt{SC-WONM} folds self-generated retrieval cues into one shared write-once native slot bundle, achieving $2\times$--$3\times$ higher unseen-QA transfer at $20\times$--$41\times$ lower exact KL drift than SEAL-LoRA, while \texttt{SG-WONM} achieves surprise-gated raw-prose assimilation with zero synthetic generation.
+\citet{lin2025smf} introduced TF-IDF-masked updates over custom PKM memory layers. \citet{goyal2026improvingsmf} and \citet{gupta2026smfalternative} replaced TF-IDF with KL-divergence surprise scoring and retrofitted memory layers onto Qwen-2.5-0.5B. WONM eliminates external memory layers entirely and replaces static pretraining-corpus IDF with online stream-IDF plus write-once/soft-rollover locking. For raw documents, SEAL~\citep{zweiger2025seal} trains models via self-generated synthetic edits applied with LoRA. Our \texttt{SC-WONM} folds self-generated retrieval cues into one shared write-once native slot bundle, achieving $1.3\times$--$3.1\times$ higher unseen-QA transfer at $5.5\times$--$41\times$ lower exact KL drift than SEAL-LoRA across four models, while \texttt{SG-WONM} achieves surprise-gated raw-prose assimilation with zero synthetic generation.
 
 \paragraph{Sparse Subnetworks, MoE Continual Learning, and Mechanistic Analyses.}
-\citet{lei2026lit} (LiT) showed uniformly random sparse coordinate updates outperform LoRA on continual learning and RL. Our controls reveal that while random sparse updates beat LoRA on $N=100$ plasticity, they collapse at $t=1{,}000$ ($2.9\%$ New F1, $-87.5\%$ Known) and incur $8.8\times$ more forgetting than WONM at $N=100$. \citet{lundstrom2026mechanistic} localized forgetting in mid-to-deep FFNs/MoEs and proposed Low-Rank Circuit Projection (LRCP), while CP-MoE~\citep{cpmoe2026} and SETA~\citep{siddika2026seta} introduce transient experts or routing regularization. \citet{kim2026threeinterface} showed apparent forgetting mixes backbone drift with LM-head readout mismatch---directly explaining why late-only slot clustering harms 2-hop composition while full-depth per-layer allocation unlocks it. Our companion investigation of 2.8T \texttt{Kimi-K3.1-Pro}~\citep{ahmed2026kimispark} independently documented $88.6\%$--$99.6\%$ deep MoE neuron sparsity, confirming that frontier MoEs already operate in the ultra-sparse regime assumed by Proposition~\ref{prop:bound}.
+\citet{lei2026lit} (LiT) showed uniformly random sparse coordinate updates outperform LoRA on continual learning and RL. Our controls reveal that while random sparse updates beat LoRA on $N=100$ plasticity, they collapse at $t=1{,}000$ ($2.9\%$ New F1, $-87.5\%$ Known) and incur $8.8\times$ more forgetting than WONM at $N=100$. \citet{lundstrom2026mechanistic} localized forgetting in mid-to-deep FFNs/MoEs and proposed Low-Rank Circuit Projection (LRCP), while CP-MoE~\citep{cpmoe2026} and SETA~\citep{siddika2026seta} introduce transient experts or routing regularization. \citet{kim2026threeinterface} showed apparent forgetting mixes backbone drift with LM-head readout mismatch, directly explaining why late-only slot clustering harms 2-hop composition while full-depth per-layer allocation unlocks it. Our companion investigation of 2.8T \texttt{Kimi-K3.1-Pro}~\citep{ahmed2026kimispark} independently documented $88.6\%$--$99.6\%$ deep MoE neuron sparsity, confirming that frontier MoEs already operate in the ultra-sparse regime assumed by Proposition~\ref{prop:bound}.
 
 \paragraph{Lifelong Knowledge Editing.}
-MEMIT~\citep{meng2023memit} and AlphaEdit~\citep{fang2025alphaedit} treat MLP $W_{\text{down}}$ matrices as linear associative memories and project closed-form edits into the null space of preserved keys; WISE~\citep{wang2024wise} adds a routed side-memory. Unlike locate-then-edit methods that require explicit $(s,r,o)$ subject-token localization, WONM is a general continual learning optimizer operating directly on arbitrary QA, raw prose, or code without entity extraction or side parameters.
+MEMIT~\citep{meng2023memit} and AlphaEdit~\citep{fang2025alphaedit} treat MLP $W_{\text{down}}$ matrices as linear associative memories and project closed-form edits into the null space of preserved keys, while WISE~\citep{wang2024wise} adds a routed side-memory. Unlike locate-then-edit methods that require explicit $(s,r,o)$ subject-token localization, WONM is a general continual learning optimizer operating directly on arbitrary QA, raw prose, or code without entity extraction or side parameters.
 
 \section{Method: Write-Once Native Memory (WONM)}
 \label{sec:method}
 
 \subsection{Pretrained Gated and Sparse FFNs as Key-Value Memory Banks}
-In any standard transformer layer $l \in \{1,\dots,L\}$ with hidden dimension $d$ and MLP intermediate width $d_{\text{ff}}$, the feed-forward block computes
+In any standard bias-free transformer layer $l \in \{1,\dots,L\}$ with hidden dimension $d$ and MLP intermediate width $d_{\text{ff}}$ (as in Qwen, Llama, and Gemma), the feed-forward block computes
 \begin{equation}
   \mathrm{FFN}_l(x) = W_{\text{down}}^{(l)}\, a^{(l)}(x) = \sum_{j=1}^{d_{\text{ff}}} a_j^{(l)}(x)\, v_{l,j},
   \label{eq:kv}
 \end{equation}
-where $a_j^{(l)}(x) = \phi(\langle k^{\text{gate}}_{l,j}, x\rangle)\,\langle k^{\text{up}}_{l,j}, x\rangle$ (SwiGLU/GeGLU) or $\max(0,\langle k^{\text{up}}_{l,j}, x\rangle)^2$ ($\text{ReLU}^2$) acts as a sparse scalar key match, and column $v_{l,j} \in \mathbb{R}^d$ of $W_{\text{down}}^{(l)}$ acts as the associated value vector~\citep{geva2021transformer}. In a fine-grained MoE with $E$ experts and top-$K$ routing weights $w_{l,e}(x)$, the slot index extends naturally to $s=(e,j)$ with effective router-weighted key activation $\tilde{a}_{l,e,j}(x) = w_{l,e}(x)\, a_{e,j}^{(l)}(x)$ (identically zero whenever expert $e$ is unrouted).
+where $a_j^{(l)}(x) = \phi(\langle k^{\text{gate}}_{l,j}, x\rangle)\,\langle k^{\text{up}}_{l,j}, x\rangle$ (SwiGLU/GeGLU) or $\max(0,\langle k^{\text{up}}_{l,j}, x\rangle)^2$ ($\text{ReLU}^2$) acts as a sparse scalar key match, and column $v_{l,j} \in \mathbb{R}^d$ of $W_{\text{down}}^{(l)}$ acts as the associated value vector~\citep{geva2021transformer}. In a fine-grained MoE with $E$ experts and top-$K$ routing weights $w_{l,e}(x)$, the slot index extends naturally to $s=(e,j)$ with effective router-weighted key activation $\tilde{a}_{l,e,j}(x) = w_{l,e}(x)\, a_{e,j}^{(l)}(x)$ (identically zero whenever expert $e$ is unrouted, while any frozen shared dense branch cancels identically from output perturbations $\Delta \mathrm{FFN}_l$).
 
-\begin{proposition}[Frozen-Key Background Interference and MoE Disjointness Bound]
+\begin{proposition}[Frozen-Key Single-Layer Interference and MoE Disjointness Bound]
 \label{prop:bound}
-Let all key weights $(W_{\text{gate}}^{(l)}, W_{\text{up}}^{(l)})$ and MoE router parameters remain frozen, and let $\mathcal{S}_l \subseteq \{1,\dots,E\}\times\{1,\dots,d_{\text{ff}}\}$ denote the sparse set of modified value columns in layer $l$ with perturbations $\Delta v_{l,e,j} \in \mathbb{R}^d$. For any background distribution $\mathcal{D}_{\text{bg}}$ with effective router-weighted activation $\tilde{a}_{l,e,j}(x) = w_{l,e}(x)\, a_{e,j}^{(l)}(x)$ and mean squared energy $E_{\text{bg}}[l,e,j] = \mathbb{E}_{x\sim\mathcal{D}_{\text{bg}}}[\tilde{a}_{l,e,j}(x)^2]$:
+Hold upstream layer activations fixed so that layer $l$ receives background inputs from a fixed distribution $x \sim \mathcal{D}_{\text{bg}}^{(l)}$. Let all key weights $(W_{\text{gate}}^{(l)}, W_{\text{up}}^{(l)})$ and MoE router parameters remain frozen, and let $\mathcal{S}_l \subseteq \{1,\dots,E\}\times\{1,\dots,d_{\text{ff}}\}$ denote the sparse set of modified value columns in layer $l$ with perturbations $\Delta v_{l,e,j} \in \mathbb{R}^d$. With effective router-weighted activation $\tilde{a}_{l,e,j}(x) = w_{l,e}(x)\, a_{e,j}^{(l)}(x)$ and mean squared energy $E_{\text{bg}}[l,e,j] = \mathbb{E}_{x\sim\mathcal{D}_{\text{bg}}^{(l)}}[\tilde{a}_{l,e,j}(x)^2]$:
 \begin{enumerate}
   \item \textbf{(Exact Decomposition)}
-  \begin{equation}
-    \mathbb{E}_{x\sim\mathcal{D}_{\text{bg}}}\!\left[\|\Delta \mathrm{FFN}_l(x)\|_2^2\right]
-    = \sum_{s\in\mathcal{S}_l} E_{\text{bg}}[l,s]\,\|\Delta v_{l,s}\|_2^2
-    + \sum_{\substack{s,s'\in\mathcal{S}_l\\ s\neq s'}} \mathbb{E}_{x\sim\mathcal{D}_{\text{bg}}}\!\big[\tilde{a}_{l,s}(x)\tilde{a}_{l,s'}(x)\big]\langle \Delta v_{l,s}, \Delta v_{l,s'}\rangle.
+  \begin{align}
+    \mathbb{E}_{x\sim\mathcal{D}_{\text{bg}}^{(l)}}\!\left[\|\Delta \mathrm{FFN}_l(x)\|_2^2\right]
+    &= \sum_{s\in\mathcal{S}_l} E_{\text{bg}}[l,s]\,\|\Delta v_{l,s}\|_2^2 \notag\\
+    &\quad + \sum_{\substack{s,s'\in\mathcal{S}_l\\ s\neq s'}} \mathbb{E}_{x\sim\mathcal{D}_{\text{bg}}^{(l)}}\!\big[\tilde{a}_{l,s}(x)\tilde{a}_{l,s'}(x)\big]\langle \Delta v_{l,s}, \Delta v_{l,s'}\rangle.
     \label{eq:decomp}
-  \end{equation}
+  \end{align}
   \item \textbf{(Sparsity-Tightened Upper Bound)} Let $m_l(x) = |\{s \in \mathcal{S}_l : \tilde{a}_{l,s}(x) \neq 0\}| \le m_l^{\max}$ be the number of modified slots simultaneously active on token $x$. Then
   \begin{equation}
-    \mathbb{E}_{x\sim\mathcal{D}_{\text{bg}}}\!\left[\|\Delta \mathrm{FFN}_l(x)\|_2^2\right]
+    \mathbb{E}_{x\sim\mathcal{D}_{\text{bg}}^{(l)}}\!\left[\|\Delta \mathrm{FFN}_l(x)\|_2^2\right]
     \;\le\; m_l^{\max} \sum_{s\in\mathcal{S}_l} E_{\text{bg}}[l,s]\,\|\Delta v_{l,s}\|_2^2.
     \label{eq:bound}
   \end{equation}
-  In particular, for a top-$K$ fine-grained MoE with $E$ experts ($K \ll E$) and at most $c_e$ modified slots per expert, $m_l^{\max} \le K \max_e c_e \ll |\mathcal{S}_l|$, and cross-terms between slots in experts that never co-route vanish identically ($\tilde{a}_{l,e,j}(x)\tilde{a}_{l,e',j'}(x) \equiv 0$).
+  In particular, for a top-$K$ fine-grained MoE with $E$ experts ($K \ll E$) and $c_e = |\{j : (e,j) \in \mathcal{S}_l\}|$ modified slots in expert $e$, we have $m_l^{\max} \le K \max_e c_e \ll |\mathcal{S}_l|$, and cross-terms between slots in experts that never co-route vanish identically ($\tilde{a}_{l,e,j}(x)\tilde{a}_{l,e',j'}(x) \equiv 0$).
 \end{enumerate}
 \end{proposition}
 
 \begin{proof}
-Because $(W_{\text{gate}}^{(l)}, W_{\text{up}}^{(l)})$ and routing weights $w_{l,e}(x)$ are frozen, $\Delta\mathrm{FFN}_l(x) = \sum_{s\in\mathcal{S}_l} \tilde{a}_{l,s}(x)\,\Delta v_{l,s}$ is strictly linear in $\{\Delta v_{l,s}\}$. Expanding $\|\sum_{s\in\mathcal{S}_l} \tilde{a}_{l,s}(x)\Delta v_{l,s}\|_2^2$ and taking expectation over $\mathcal{D}_{\text{bg}}$ yields Part~(1). For Part~(2), let $\mathcal{A}_l(x) = \{s \in \mathcal{S}_l : \tilde{a}_{l,s}(x) \neq 0\}$ with $|\mathcal{A}_l(x)| = m_l(x) \le m_l^{\max}$. Applying Cauchy--Schwarz strictly over the active support $\mathcal{A}_l(x)$ gives
-\[
+Because $(W_{\text{gate}}^{(l)}, W_{\text{up}}^{(l)})$ and all router parameters are frozen, $w_{l,e}(x)$ and $\tilde{a}_{l,s}(x)$ are invariant at fixed $x$, so $\Delta\mathrm{FFN}_l(x) = \sum_{s\in\mathcal{S}_l} \tilde{a}_{l,s}(x)\,\Delta v_{l,s}$ is strictly linear in $\{\Delta v_{l,s}\}$. Expanding $\|\sum_{s\in\mathcal{S}_l} \tilde{a}_{l,s}(x)\Delta v_{l,s}\|_2^2$ and taking expectation over $\mathcal{D}_{\text{bg}}^{(l)}$ yields Part~(1). For Part~(2), let $\mathcal{A}_l(x) = \{s \in \mathcal{S}_l : \tilde{a}_{l,s}(x) \neq 0\}$ with $|\mathcal{A}_l(x)| = m_l(x) \le m_l^{\max}$. Applying Cauchy--Schwarz strictly over the active support $\mathcal{A}_l(x)$ gives
+\begin{align*}
   \|\Delta\mathrm{FFN}_l(x)\|_2^2
-  = \left\|\sum_{s\in\mathcal{A}_l(x)} \tilde{a}_{l,s}(x)\,\Delta v_{l,s}\right\|_2^2
-  \le |\mathcal{A}_l(x)| \sum_{s\in\mathcal{A}_l(x)} \tilde{a}_{l,s}(x)^2 \|\Delta v_{l,s}\|_2^2
-  \le m_l^{\max} \sum_{s\in\mathcal{S}_l} \tilde{a}_{l,s}(x)^2 \|\Delta v_{l,s}\|_2^2.
-\]
-Taking expectation over $x\sim\mathcal{D}_{\text{bg}}$ completes the proof. Under top-$K$ routing, at most $K$ experts satisfy $w_{l,e}(x)>0$ per token, immediately yielding $m_l^{\max} \le K \max_e c_e$.
+  &= \left\|\sum_{s\in\mathcal{A}_l(x)} \tilde{a}_{l,s}(x)\,\Delta v_{l,s}\right\|_2^2 \\
+  &\le |\mathcal{A}_l(x)| \sum_{s\in\mathcal{A}_l(x)} \tilde{a}_{l,s}(x)^2 \|\Delta v_{l,s}\|_2^2 \\
+  &\le m_l^{\max} \sum_{s\in\mathcal{S}_l} \tilde{a}_{l,s}(x)^2 \|\Delta v_{l,s}\|_2^2.
+\end{align*}
+Taking expectation over $x\sim\mathcal{D}_{\text{bg}}^{(l)}$ completes the proof. Under top-$K$ routing, at most $K$ experts satisfy $w_{l,e}(x)>0$ per token, immediately yielding $m_l^{\max} \le K \max_e c_e$.
 \end{proof}
+
+Two scope caveats clarify Proposition~\ref{prop:bound}. First, when WONM updates multiple layers jointly, upstream residual perturbations $\delta x^{(l)}$ slightly shift downstream key activations and discrete top-$K$ router assignments, so Proposition~\ref{prop:bound} characterizes exact single-layer isolation while small per-layer drift keeps higher-order cascades negligible empirically. Second, on dense SwiGLU/GeGLU layers ($\mathrm{SiLU}$ or $\mathrm{GELU}$), activations are nonzero almost surely ($m_l^{\max} = |\mathcal{S}_l|$), so dense empirical isolation relies on near-orthogonality of $\Delta v_{l,s}$ and low co-activation overlap in Eq.~\eqref{eq:decomp}, whereas top-$K$ MoEs and $\text{ReLU}^2$ layers achieve strict hard-zero support tightening $m_l^{\max} \ll |\mathcal{S}_l|$.
 
 \begin{proposition}[Saturation-Induced Gradient Amplification and Safe Write-Once Capacity]
 \label{prop:saturation}
-For a single-step sparse update on slot set $\mathcal{S}_t$ with frozen keys, the exact column gradient of $\mathcal{L}(x_t)$ with respect to $v_{l,s}$ satisfies
-\begin{equation}
-  \nabla_{v_{l,s}}\mathcal{L}(x_t) = \sum_{\tau} \tilde{a}_{l,s}(x_{t,\tau})\,\delta_{l,\tau}, \qquad \delta_{l,\tau} = \frac{\partial\mathcal{L}}{\partial \mathrm{FFN}_l(x_{t,\tau})},
-\end{equation}
-so the sparse gradient norm scales with the root active energy of the claimed slots: $\|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F = O\!\big(\sqrt{\sum_{s\in\mathcal{S}_t} E_{\text{cur}}^{(t)}[s]}\,\|\delta\|_2\big)$.
+For a single-step sparse update on slot set $\mathcal{S}_t$ with frozen keys over an example $x_t$ having $T_t$ tokens with active loss gradients $\delta_{l,\tau} = \partial\mathcal{L}/\partial \mathrm{FFN}_l(x_{t,\tau}) \in \mathbb{R}^d$, define $\|\Delta_l\|_F = \big(\sum_{\tau=1}^{T_t} \|\delta_{l,\tau}\|_2^2\big)^{1/2}$ and let $E_{\text{cur}}^{(t)}[l,s] = \frac{1}{T_t}\sum_{\tau=1}^{T_t} \tilde{a}_{l,s}(x_{t,\tau})^2$ denote the token-mean active energy over all tokens where $\delta_{l,\tau} \neq \mathbf{0}$. Then the exact column gradient of $\mathcal{L}(x_t)$ with respect to $v_{l,s}$ and its sparse Frobenius norm satisfy
+\begin{align}
+  \nabla_{v_{l,s}}\mathcal{L}(x_t) &= \sum_{\tau=1}^{T_t} \tilde{a}_{l,s}(x_{t,\tau})\,\delta_{l,\tau}, \notag\\
+  \|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F &\le \sqrt{T_t}\Big(\max_{l}\|\Delta_l\|_F\Big)\sqrt{\sum_{(l,s)\in\mathcal{S}_t} E_{\text{cur}}^{(t)}[l,s]}.
+  \label{eq:gradbound}
+\end{align}
 \begin{enumerate}
-  \item \textbf{(Unbounded Normalization Cliff)} Under hard write-once locking ($C_{\max}$ writes/slot) and hub shield quantile $q$, the fill fraction after $N$ examples is $\rho(N) = \frac{N k}{(1-q)\,C_{\max}\,M_{\text{slots}}}$. As $\rho(N) \to 1$, remaining unlocked slots collapse onto dormant neurons with $E_{\text{cur}}^{(t)}[s] \to 0$. Unbounded Frobenius normalization $\Delta v = -\eta \frac{\nabla_{\mathcal{S}_t}\mathcal{L}}{\|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F}$ forces $\|\Delta v\|_F = \eta$ regardless of how small $\|\nabla\|_F$ becomes, amplifying noise/off-target directions and increasing the ratio of background collateral drift to target loss reduction as $1/\sqrt{E_{\text{cur}}^{(t)}}$.
-  \item \textbf{(Clipped Trust-Region \& MoE Scaling)} Replacing $\eta / \|\nabla\|_F$ with the clipped trust-region step $\min\!\big(\lambda_{\max}, \eta / \|\nabla\|_F\big)$ bounds worst-case weight displacement on low-activation slots by $\|\Delta v\|_F \le \lambda_{\max}\|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F$, while moving from a dense FFN ($M_{\text{dense}} = L d_{\text{ff}}$) to a fine-grained MoE ($M_{\text{MoE}} = L E d_{\text{ff}}$) expands safe write-once capacity $N^*(\rho_{\max}) = \rho_{\max}(1-q) C_{\max} M_{\text{slots}} / k$ linearly by $M_{\text{MoE}}/M_{\text{dense}}$ (e.g., $13.5\times$ from \texttt{Qwen3-4B} to \texttt{Qwen3-30B-A3B}).
+  \item \textbf{(Unbounded Normalization Cliff)} Under hard write-once locking ($C_{\max}$ writes/slot) and hub shield quantile $q$ (locking the top $1-q$ hubs and leaving fraction $q$ unlocked), the write-budget fill fraction after $N$ examples is $\rho(N) = \frac{N k}{q\,C_{\max}\,M_{\text{slots}}}$. As $\rho(N) \to 1$, remaining unlocked slots collapse onto dormant neurons with $E_{\text{cur}}^{(t)}[l,s] \to 0$ while background energy $E_{\text{bg}}[l,s]$ stays bounded away from zero. Unbounded Frobenius normalization $\Delta v = -\eta \frac{\nabla_{\mathcal{S}_t}\mathcal{L}}{\|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F}$ forces $\|\Delta v\|_F = \eta$ regardless of how small $\|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F$ becomes, amplifying noise and off-target directions so that root-mean-square background output drift relative to first-order target loss reduction grows as $\Omega\!\big(\sqrt{E_{\text{bg}} / E_{\text{cur}}^{(t)}}\big)$ (and squared drift per unit loss reduction grows as $\Omega(\eta E_{\text{bg}} / \sqrt{E_{\text{cur}}^{(t)}})$).
+  \item \textbf{(Clipped Trust-Region \& MoE Scaling)} Replacing $\eta / \|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F$ with the clipped trust-region step $\min\!\big(\lambda_{\max}, \eta / \|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F\big)$ bounds worst-case weight displacement on low-activation slots by $\|\Delta v\|_F \le \lambda_{\max}\|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F$. Meanwhile, moving from a dense FFN ($M_{\text{dense}} = L d_{\text{ff}}$) to a fine-grained MoE ($M_{\text{MoE}} = L E d_{\text{ff}}$) expands safe write-once capacity $N^*(\rho_{\max}) = \rho_{\max}\,q\,C_{\max}\,M_{\text{slots}} / k$ linearly by $M_{\text{MoE}}/M_{\text{dense}}$, a $13.5\times$ increase from \texttt{Qwen3-4B} to \texttt{Qwen3-30B-A3B}.
 \end{enumerate}
 \end{proposition}
 
+\begin{proof}
+Differentiating $\mathrm{FFN}_l(x_{t,\tau}) = \sum_s \tilde{a}_{l,s}(x_{t,\tau}) v_{l,s}$ with frozen keys yields the exact column gradient $\nabla_{v_{l,s}}\mathcal{L}(x_t) = \sum_{\tau=1}^{T_t} \tilde{a}_{l,s}(x_{t,\tau})\,\delta_{l,\tau}$ by the chain rule. Applying Cauchy--Schwarz across tokens $\tau \in \{1,\dots,T_t\}$ to each column gives
+\begin{align*}
+  \|\nabla_{v_{l,s}}\mathcal{L}(x_t)\|_2^2
+  &\le \left(\sum_{\tau=1}^{T_t} \tilde{a}_{l,s}(x_{t,\tau})^2\right)\!\left(\sum_{\tau=1}^{T_t} \|\delta_{l,\tau}\|_2^2\right)
+  = T_t\, E_{\text{cur}}^{(t)}[l,s]\, \|\Delta_l\|_F^2.
+\end{align*}
+Summing over $(l,s)\in\mathcal{S}_t$, bounding $\|\Delta_l\|_F \le \max_{l'}\|\Delta_{l'}\|_F$, and taking square roots establishes Eq.~\eqref{eq:gradbound}. For Part~(1), shielding the top $(1-q)$ quantile leaves $q M_{\text{slots}}$ unshielded slots, each admitting up to $C_{\max}$ writes, so $N$ sequential examples claiming $k$ slots each consume fraction $\rho(N) = Nk / (q C_{\max} M_{\text{slots}})$ of total write budget. Under unbounded normalization $\Delta v = -\eta \nabla_{\mathcal{S}_t}\mathcal{L} / \|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F$, first-order target loss decrease is $\langle -\nabla_{\mathcal{S}_t}\mathcal{L}, \Delta v\rangle = \eta \|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F = O\big(\eta\sqrt{T_t E_{\text{cur}}^{(t)}}\,\max_l\|\Delta_l\|_F\big)$, whereas by Proposition~\ref{prop:bound} the diagonal background RMS output drift scales as $\Theta(\eta \sqrt{E_{\text{bg}}})$ and squared drift as $\Theta(\eta^2 E_{\text{bg}})$. Dividing background drift by target loss decrease yields $\Omega(\sqrt{E_{\text{bg}}/E_{\text{cur}}^{(t)}})$ (and $\Omega(\eta E_{\text{bg}}/\sqrt{E_{\text{cur}}^{(t)}})$ for squared drift) whenever $E_{\text{bg}}$ remains bounded away from zero as $E_{\text{cur}}^{(t)} \to 0$. For Part~(2), setting $\lambda = \min(\lambda_{\max}, \eta / \|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F)$ gives $\|\Delta v\|_F = \lambda \|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F = \min(\lambda_{\max}\|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F, \eta) \le \lambda_{\max}\|\nabla_{\mathcal{S}_t}\mathcal{L}\|_F$. Solving $\rho(N^*) = \rho_{\max}$ directly yields $N^*(\rho_{\max}) = \rho_{\max} q C_{\max} M_{\text{slots}} / k$.
+\end{proof}
+
 \subsection{The Five Components of WONM (v2)}
-Given a one-time background pass over a small general corpus (e.g., 32K WikiText-103 tokens, $<16\text{ s}$) computing $E_{\text{bg}}[l,s]$ and per-layer \emph{nonzero} medians $m_l^+ = \mathrm{median}\{E_{\text{bg}}[l,s] : E_{\text{bg}}[l,s] > 0\}$ (preventing zero-floor collapse on hard-sparse MoEs and $\text{ReLU}^2$ layers), WONM maintains two tiny $O(M_{\text{slots}})$ state tensors ($<1.5\text{ MB}$ on a 4B model, $<19\text{ MB}$ on a 30B MoE): cumulative stream energy $S_{\text{stream}}[l,s]$ and write counter $u[l,s]$. For each incoming example $x_t$:
+Given a one-time background pass over unpadded chunks from a small general corpus (8K WikiText-103 tokens for document, 2-hop, and 3-seed suites, 24K tokens for MoE benchmarks, and 32K tokens for 1,000-fact horizon sweeps, taking $<16\text{ s}$) computing $E_{\text{bg}}[l,s]$ and per-layer \emph{nonzero} medians $m_l^+ = \mathrm{median}\{E_{\text{bg}}[l,s] : E_{\text{bg}}[l,s] > 0\}$ (preventing zero-floor collapse on hard-sparse MoEs and $\text{ReLU}^2$ layers), WONM maintains two tiny $O(M_{\text{slots}})$ state tensors ($<1.5\text{ MB}$ on a 4B model, $<19\text{ MB}$ on a 30B MoE): cumulative stream energy $S_{\text{stream}}[l,s]$ and write counter $u[l,s]$. For each incoming example $x_t$:
 \begin{enumerate}
-  \item \textbf{Online Stream-IDF Specificity with Soft Rollover:} Static background IDF fails when incoming data shares formatting absent from pretraining text (e.g., chat templates), causing every example to collide on template neurons. We divide by both background energy and the online running mean $\bar{E}_{\text{stream}}^{(t)} = \frac{1}{t-1} S_{\text{stream}}$, with optional soft rollover damping ($\alpha \ge 0$):
+  \item \textbf{Online Stream-IDF Specificity with Soft Rollover:} Static background IDF fails when incoming data shares formatting absent from pretraining text (e.g., chat templates), causing every example to collide on template neurons. We divide by both background energy and the online running mean $\bar{E}_{\text{stream}}^{(t)}$, defined with base case $\bar{E}_{\text{stream}}^{(1)} = \mathbf{0}$ and $\bar{E}_{\text{stream}}^{(t)} = \frac{1}{t-1} S_{\text{stream}}$ for $t > 1$, with optional soft rollover damping ($\alpha \ge 0$):
   \begin{equation}
     \mathrm{Score}_t(l,s) = \frac{E_{\text{cur}}^{(t)}[l,s]}{\big(E_{\text{bg}}[l,s] + \beta\,\bar{E}_{\text{stream}}^{(t)}[l,s] + \gamma\, m_l^+\big)\,\big(1 + \alpha\, u[l,s]\big)^2}.
     \label{eq:score}
   \end{equation}
-  \item \textbf{Hub Shield, Dead-Neuron Gate \& Write-Once Locking:} We permanently lock the top $(1-q)$ background hub neurons per layer ($\mathcal{H}_l = \{s : E_{\text{bg}}[l,s] > Q_q(E_{\text{bg}}[l])\}$, default $q=0.85$), any slot with $u[l,s] \ge C_{\max}$, and (when live unlocked slots remain) dormant neurons with $E_{\text{cur}}^{(t)}[l,s] < \tau_{\text{act}} m_l^+$. Setting $\alpha=0, C_{\max}=1$ gives strict write-once isolation; setting $\alpha>0, C_{\max}>1$ preserves disjoint slots while abundant and gracefully reuses high-affinity slots above $80\%$ fill rather than blasting dead neurons.
+  \item \textbf{Hub Shield, Dead-Neuron Gate \& Write-Once Locking:} We permanently lock the top $(1-q)$ background hub neurons per layer ($\mathcal{H}_l = \{s : E_{\text{bg}}[l,s] > Q_q(E_{\text{bg}}[l])\}$, default $q=0.85$), any slot with $u[l,s] \ge C_{\max}$, and (when live unlocked slots remain) dormant neurons with $E_{\text{cur}}^{(t)}[l,s] < \tau_{\text{act}} m_l^+$. Setting $\alpha=0, C_{\max}=1$ gives strict write-once isolation. Setting $\alpha>0, C_{\max}>1$ preserves disjoint slots while abundant and gracefully reuses high-affinity slots above $80\%$ fill rather than blasting dead neurons.
   \item \textbf{Per-Layer Depth-Balanced Allocation (\texttt{per\_layer}):} Unconstrained global top-$k$ clusters $37\%$--$49\%$ of slots in the final 5 output layers ($L_{31\dots 35}$), starving earlier transformer layers needed for compositional 2-hop recall. Allocating $k/L$ slots uniformly per layer spreads writes across early, middle, and late layers simultaneously.
-  \item \textbf{Clipped Per-Layer RMS-Scaled Trust-Region Sparse SGD:} To prevent both Adam's $10\times$--$50\times$ entity overshoot and Proposition~\ref{prop:saturation}'s dead-neuron gradient amplification, we take up to $K=3$ early-stopped ($\mathcal{L} < 0.05$) sparse steps with per-layer weight-RMS-scaled budget $\eta_l = (\eta/\sqrt{|\mathcal{L}_{\text{act}}|})\,(\mathrm{RMS}(W_{\text{down}}^{(l)}) / \overline{\mathrm{RMS}})$ and hard learning-rate cap $\lambda_{\max}$:
+  \item \textbf{Clipped Per-Layer RMS-Scaled Sparse SGD:} To prevent both Adam's $10\times$--$50\times$ overshoot and Proposition~\ref{prop:saturation}'s dead-neuron gradient amplification, we take up to $K=3$ early-stopped ($\mathcal{L} < 0.05$) trust-region sparse steps with per-layer weight-RMS-scaled budget $\eta_l = (\eta/\sqrt{|\mathcal{L}_{\text{act}}|})\,(\mathrm{RMS}(W_{\text{down}}^{(l)}) / \overline{\mathrm{RMS}})$ and hard learning-rate cap $\lambda_{\max}$. Whenever $\|\nabla_{\mathcal{S}_{t,l}}\mathcal{L}\|_F > 10^{-12}$ and finite (skipping layers with vanishing or non-finite gradients), we apply:
   \begin{equation}
-    v_{l,s} \leftarrow v_{l,s} - \min\!\left(\lambda_{\max},\, \frac{\eta_l}{\|\nabla_{\mathcal{S}_{t,l}}\mathcal{L}\|_F + \epsilon}\right)\nabla_{v_{l,s}}\mathcal{L}.
+    v_{l,s} \leftarrow v_{l,s} - \min\!\left(\lambda_{\max},\, \frac{\eta_l}{\|\nabla_{\mathcal{S}_{t,l}}\mathcal{L}\|_F}\right)\nabla_{v_{l,s}}\mathcal{L}.
     \label{eq:sgd}
   \end{equation}
   \item \textbf{Raw-Document Assimilation (\texttt{SG-WONM} \& \texttt{SC-WONM}):} For arbitrary raw prose with zero QA labels, \emph{Surprise-Gated WONM} (\texttt{SG-WONM}) weights each token's causal LM loss by $w_\tau = \mathrm{ReLU}(\mathrm{NLL}_{\text{base}}(\tau) - \mathrm{median}(\mathrm{NLL}_{\text{base}})) + 0.05$ directly from WONM's existing forward pass, focusing gradients on novel factual spans. \emph{Self-Consolidated WONM} (\texttt{SC-WONM}) uses the frozen base model to generate self-retrieval Q\&A cues from the raw document (never seeing test questions) and folds all views into \emph{one} shared write-once slot bundle.
@@ -153,14 +167,19 @@ Given a one-time background pass over a small general corpus (e.g., 32K WikiText
 \label{alg:wonm}
 \begin{algorithmic}[1]
 \Require Pretrained model $f_\theta$, background energy $E_{\text{bg}}$, nonzero layer medians $m_l^+$, hub shield $\mathcal{H}$, budget $k$, step norm $\eta$, clip $\lambda_{\max}$, lock cap $C_{\max}$, soft rollover $\alpha \ge 0$
-\State Initialize $S_{\text{stream}} \gets \mathbf{0}$, $u \gets \mathbf{0}$; freeze all weights except $W_{\text{down}}$
+\State Initialize $S_{\text{stream}} \gets \mathbf{0}$, $u \gets \mathbf{0}$
+\State Freeze all weights except $W_{\text{down}}$
 \For{each sequential example or document bundle $x_t$ ($t=1,\dots,T$)}
   \State Run forward pass on $x_t$ to capture activation energy $E_{\text{cur}}^{(t)}$ on $W_{\text{down}}$ inputs (and base token NLL if \texttt{surprise\_gate})
-  \State Compute $\mathrm{Score}_t$ via Eq.~\eqref{eq:score}; mask $\mathcal{H} \cup \{u \ge C_{\max}\} \cup \{E_{\text{cur}}^{(t)} < \tau_{\text{act}} m_l^+\}$
+  \State Compute $\mathrm{Score}_t$ via Eq.~\eqref{eq:score}
+  \State Mask $\mathcal{H} \cup \{u \ge C_{\max}\} \cup \{E_{\text{cur}}^{(t)} < \tau_{\text{act}} m_l^+\}$
   \State Select top-$k$ slots $\mathcal{S}_t$ (\texttt{per\_layer} or \texttt{global})
   \State Update $S_{\text{stream}} \gets S_{\text{stream}} + E_{\text{cur}}^{(t)}$ and increment $u[\mathcal{S}_t] \gets u[\mathcal{S}_t] + 1$
   \For{step $s = 1 \dots K$}
-    \State Compute loss $\mathcal{L}(x_t)$ (standard or surprise-weighted); \textbf{if} $s>1$ and $\mathcal{L} < 0.05$ \textbf{then break}
+    \State Compute loss $\mathcal{L}(x_t)$ (standard or surprise-weighted)
+    \If{$s>1$ and $\mathcal{L} < 0.05$}
+      \State \textbf{break}
+    \EndIf
     \State Backpropagate to $\mathcal{S}_t$ and apply clipped trust-region step Eq.~\eqref{eq:sgd}
   \EndFor
 \EndFor
@@ -174,7 +193,7 @@ Modern fine-grained MoEs store $E=128$--$256$ experts in fused 3D parameter tens
 \section{Experiments}
 \label{sec:experiments}
 
-Sequential horizon experiments run on a stock NVIDIA DGX Spark (121\,GiB unified memory, BF16) with strictly zero data replay; raw-document and 2-hop suites run on a single desktop GPU (RTX 3060 / consumer workstation) to verify accessibility. Following~\citet{lin2025smf}, we filter TriviaQA validation into strictly-unknown facts ($\text{base F1} = 0.0$) for sequential streaming and strictly-known held-out facts ($\text{base F1} \ge 0.8$, $N=200$) for same-domain forgetting, alongside NaturalQuestions ($N=300$), stratified 57-subject MMLU, zero-truncation GSM8K (512 tokens), WikiText-103 perplexity, and exact full-vocabulary $\mathrm{KL}(p_{\text{base}} \,\|\, p_{\text{post}})$ on WikiText-103.
+Sequential horizon experiments run on a stock NVIDIA DGX Spark (128\,GB unified memory, 121\,GiB usable, BF16) with strictly zero data replay. Raw-document and 2-hop suites run on a single desktop GPU (RTX 3060 / consumer workstation) to verify accessibility. Following~\citet{lin2025smf}, we filter TriviaQA validation into strictly-unknown facts ($\text{base F1} = 0.0$) for sequential streaming and strictly-known held-out facts ($\text{base F1} \ge 0.8$, $N=200$) for same-domain forgetting, alongside NaturalQuestions ($N=300$), stratified 57-subject MMLU, zero-truncation GSM8K (512 tokens), WikiText-103 perplexity, and exact full-vocabulary $\mathrm{KL}(p_{\text{base}} \,\|\, p_{\text{post}})$ on WikiText-103 (cached base log-probabilities in FP16 have a negligible $\le 1.1\times 10^{-4}$ self-KL floor relative to post-training KL of $0.002$--$0.85$).
 
 \subsection{Dense Sequential Continual Learning and Causal Ablations (\texttt{Qwen3-4B}, $N=100$)}
 
@@ -183,6 +202,7 @@ Sequential horizon experiments run on a stock NVIDIA DGX Spark (121\,GiB unified
 \small
 \caption{Sequential continual learning of $100$ strictly-unknown TriviaQA facts on unmodified \texttt{Qwen/Qwen3-4B} (zero replay, zero custom layers, 31\,s total runtime for WONM). Base: Known $98.9\%$, MMLU $73.3\%$, WikiText PPL $15.23$.}
 \label{tab:main100}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccc}
 \toprule
 \textbf{Method ($N=100$, 0 Replay)} & \textbf{New F1} & \textbf{Early / Late} & \textbf{Known F1 ($\Delta\%$)} & \textbf{MMLU} & \textbf{PPL} & \textbf{Max Hits} \\
@@ -194,11 +214,12 @@ Ablation: Static WikiText-IDF ($c=999$) & 84.4\% & 75.9 / 95.2 & 82.7\% (-16.4\%
 Ablation: Zero-Corpus WONM (no $E_{\text{bg}}$) & 85.0\% & 92.0 / 76.0 & 87.0\% (-12.0\%) & 72.3\% & 14.99 (-0.24) & 1 \\
 \midrule
 \textbf{WONM ($k=256$, $0.07\%$ of model)} & 81.6\% & 82.3 / 84.0 & 94.8\% (-4.2\%) & \textbf{73.7\%} & 15.29 (+0.06) & 1 \\
-\textbf{WONM ($k=512$, $s=0.25$, $c=1$)} & 79.6\% & 86.3 / 72.0 & \textbf{95.8\% (-3.2\%)} & 72.6\% & 15.26 (+0.03) & 1 \\
+\textbf{WONM ($k=512$, $s=0.25$, $c=1$)} & 79.6\% & 86.3 / 72.0 & \textbf{95.8\% (-3.2\%)} & 72.6\% & 15.26 (+0.02) & 1 \\
 \textbf{WONM ($k=1024$, $s=0.25$, $c=1$)} & \textbf{90.9\%} & \textbf{86.3 / 93.1} & 94.7\% (-4.3\%) & 72.3\% & \textbf{15.24 (+0.01)} & 1 \\
 \textbf{WONM ($k=1024$, $s=0.70$, $c=1$)} & 88.7\% & 86.7 / 84.0 & 90.0\% (-9.0\%) & \textbf{73.3\%} & \textbf{15.23 (0.00)} & 1 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \begin{figure}[t]
@@ -208,20 +229,20 @@ Ablation: Zero-Corpus WONM (no $E_{\text{bg}}$) & 85.0\% & 92.0 / 76.0 & 87.0\% 
   \label{fig:pareto}
 \end{figure}
 
-Table~\ref{tab:main100} and Figure~\ref{fig:pareto} summarize our controlled $N=100$ sweep. WONM delivers \textbf{+43.2 pp} higher new-fact recall than best LoRA ($90.9\%$ vs.\ $47.7\%$) and \textbf{+44.2 pp} over best Full-FT ($46.7\%$), with $3.8\times$ less same-domain forgetting than SMF-style Static-IDF ($-4.3\%$ vs.\ $-16.4\%$) and $8.8\times$ less than random write-once ($-38.0\%$). Notably, Full-FT and LoRA \emph{lower} raw WikiText-103 perplexity ($15.23 \to 14.10$ / $13.40$) while simultaneously losing $8.1\%$--$10.1\%$ of Known QA facts (and at $t=1{,}000$, losing $24.7\%$--$78.5\%$ Known and $95.3\% \to 0.0\%$ GSM8K). On RL-post-trained Instruct checkpoints, raw WikiText PPL drop reflects \emph{un-sharpening and loss of instruction-tuned calibration} rather than preservation; Table~\ref{tab:multiseed} and Section~\ref{sec:doc2hop} confirm via exact full-vocabulary $\mathrm{KL}(p_{\text{base}} \,\|\, p_{\text{post}})$ that LoRA inflicts $19.5\times$--$41\times$ larger true distributional drift than WONM.
+Table~\ref{tab:main100} and Figure~\ref{fig:pareto} summarize our controlled $N=100$ sweep. WONM delivers \textbf{+43.2 pp} higher new-fact recall than best LoRA ($90.9\%$ vs.\ $47.7\%$) and \textbf{+44.2 pp} over best Full-FT ($46.7\%$), with $3.8\times$ less same-domain forgetting than SMF-style Static-IDF ($-4.3\%$ vs.\ $-16.4\%$) and $8.8\times$ less than random write-once ($-38.0\%$). Notably, Full-FT and LoRA \emph{lower} raw WikiText-103 perplexity ($15.23 \to 14.10$ / $13.40$) while simultaneously losing $8.1\%$--$10.1\%$ of Known QA facts (and at $t=1{,}000$, losing $24.7\%$--$78.5\%$ Known and $95.3\% \to 0.0\%$ GSM8K). On RL-post-trained Instruct checkpoints, raw WikiText PPL drop reflects \emph{un-sharpening and loss of instruction-tuned calibration} rather than preservation. Table~\ref{tab:multiseed} and Section~\ref{sec:doc2hop} confirm via exact full-vocabulary $\mathrm{KL}(p_{\text{base}} \,\|\, p_{\text{post}})$ that LoRA inflicts $19.5\times$--$41\times$ larger true distributional drift than WONM. Across three independent stream orderings in Table~\ref{tab:multiseed}, WONM Global ($k=512$) maintains near-invariant recall ($86.0 \pm 0.04\%$) with $8.7\times$ lower forgetting than mini-batch LoRA ($-2.9\%$ vs.\ $-25.2\%$) and $4.6\times$ lower forgetting than Static-IDF ($-13.4\%$).
 
 \begin{table}[t]
 \centering
-\scriptsize
-\caption{3-seed statistical verification across independent stream orderings (seeds $\{42,43,44\}$, \texttt{Qwen/Qwen3-4B}, \texttt{MMLU-570}, exact full-vocabulary WikiText-103 KL; base Known $97.2\%$, MMLU $70.53\%$). WONM achieves non-overlapping $3\sigma+$ separation on both plasticity and stability while reducing cross-seed forgetting variance $38\times$ vs.\ random write-once.}
+\small
+\caption{3-seed statistical verification across independent stream orderings (seeds $\{42,43,44\}$, \texttt{Qwen/Qwen3-4B}, \texttt{MMLU-570}, exact full-vocabulary WikiText-103 KL, base Known $97.2\%$, MMLU $70.53\%$). Faithful tuned AdamW LiT~\citep{lei2026lit} is evaluated separately in Table~\ref{tab:redteam}. WONM achieves non-overlapping $3\sigma+$ separation on both plasticity and stability while reducing cross-seed forgetting standard deviation $38\times$ vs.\ random write-once.}
 \label{tab:multiseed}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
 \textbf{Method (3 Seeds, Mean $\pm$ Std)} & \textbf{New F1 (\%)} & \textbf{Known Forgetting (\%)} & \textbf{MMLU-570 (\%)} & \textbf{Exact WT KL} \\
 \midrule
 LoRA ($\text{bsz}=1, 2\times 10^{-5}$) & $39.2 \pm 2.1$ & $-16.9 \pm 4.8$ & $70.2 \pm 0.8$ & $0.0189 \pm 0.0030$ \\
 LoRA Mini-Batch ($\text{mb}=8, 10^{-4}$) & $62.8 \pm 3.4$ & $-25.2 \pm 6.1$ & $69.2 \pm 1.2$ & $0.0370 \pm 0.0028$ \\
-LiT Random SGD ($0.05$) & $9.5 \pm 1.3$ & $-19.9 \pm 6.0$ & $68.9 \pm 1.6$ & $0.1947 \pm 0.0806$ \\
 Random Write-Once ($c=1$) & $26.0 \pm 8.4$ & $-38.2 \pm 20.1$ & $60.6 \pm 14.0$ & $0.3284 \pm 0.3067$ \\
 Static WikiText-IDF & $81.6 \pm 4.0$ & $-13.4 \pm 4.7$ & $70.7 \pm 0.8$ & $\mathbf{0.0018 \pm 0.0001}$ \\
 \midrule
@@ -229,7 +250,8 @@ Static WikiText-IDF & $81.6 \pm 4.0$ & $-13.4 \pm 4.7$ & $70.7 \pm 0.8$ & $\math
 \textbf{WONM Global ($k=512$)} & $\mathbf{86.0 \pm 0.04}$ & $\mathbf{-2.9 \pm 0.5}$ & $70.5 \pm 0.3$ & $0.0019 \pm 0.0002$ \\
 \textbf{WONM Per-Layer ($k=512$)} & $84.5 \pm 2.0$ & $-4.5 \pm 1.3$ & $\mathbf{70.8 \pm 0.3}$ & $0.0022 \pm 0.0002$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \subsection{Cross-Format Generalization (Declarative Prose $\to$ Unseen Chat QA)}
@@ -239,52 +261,56 @@ Static WikiText-IDF & $81.6 \pm 4.0$ & $-13.4 \pm 4.7$ & $70.7 \pm 0.8$ & $\math
 \small
 \caption{Cross-format generalization: training exclusively on plain declarative sentences (zero chat template) and evaluating on unseen Chat QA prompts ($N=100$, \texttt{Qwen/Qwen3-4B}).}
 \label{tab:crossformat}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llcccc}
 \toprule
 \textbf{Regime} & \textbf{Method} & \textbf{Unseen Chat F1} & \textbf{Known F1 ($\Delta\%$)} & \textbf{MMLU} & \textbf{WikiText PPL} \\
 \midrule
-1-View Decl. & Full-FT (best, $1.5\times 10^{-5}$) & 11.2\% & 84.5\% (-14.6\%) & 75.4\% & 21.42 (+6.19) \\
+1-View Decl. & Full-FT (best, $1.5\times 10^{-5}$) & 11.2\% & 84.5\% (-14.6\%) & 75.4\% & 21.42 (+6.18) \\
 1-View Decl. & LoRA $r=16$ (best, $5\times 10^{-5}$) & 10.1\% & 89.9\% (-9.2\%) & 73.3\% & 16.22 (+0.99) \\
 1-View Decl. & Random Write-Once ($c=1$) & 2.1\% & 73.7\% (-25.5\%) & 72.3\% & 15.46 (+0.23) \\
-1-View Decl. & \textbf{WONM ($s=0.40, k=512, c=1$)} & \textbf{13.8\%} & \textbf{99.4\% (0.0\%)} & 73.0\% & \textbf{15.30 (+0.07)} \\
+1-View Decl. & \textbf{WONM ($s=0.40, k=512, c=1$)} & \textbf{13.8\%} & \textbf{99.4\% (+0.5\%)} & 73.0\% & \textbf{15.30 (+0.07)} \\
 \midrule
 4-View Decl. & Full-FT (best, $1.5\times 10^{-5}$) & 12.1\% & 83.6\% (-14.9\%) & 74.0\% & 21.08 (+5.85) \\
 4-View Decl. & LoRA $r=16$ (best, $1\times 10^{-4}$) & 11.2\% & 82.1\% (-16.4\%) & 73.3\% & 16.37 (+1.14) \\
 4-View Decl. & Random Write-Once ($k=1024$) & 4.3\% & 73.6\% (-25.0\%) & 72.3\% & 21.17 (+5.94) \\
 4-View Decl. & \textbf{WONM ($s=0.65, k=512, c=1$)} & \textbf{17.6\%} & \textbf{96.3\% (-1.9\%)} & \textbf{73.3\%} & \textbf{15.30 (+0.07)} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 As shown in Table~\ref{tab:crossformat}, random sparse slots collapse to $2.1\%$--$4.3\%$ under format shift while inflicting $-25\%$ Known forgetting, whereas WONM achieves $4.1\times$--$6.6\times$ higher transfer than random sparse slots and strictly beats both Full-FT and LoRA with $8.6\times$ less forgetting ($-1.9\%$ vs.\ $-16.4\%$) and $0.00\text{ pp}$ MMLU drop.
 
-\subsection{1,000-Fact Horizon, Experimental Proof of the Capacity Law, and Clipped / Soft-Rollover Rescue}
+\subsection{1,000-Fact Horizon, Capacity Law Proof, and Clipped / Soft-Rollover Rescue}
 \label{sec:horizon1000}
 
 \begin{table}[t]
 \centering
 \scriptsize
-\caption{1,000-fact zero-replay continual learning on stock \texttt{Qwen/Qwen3-4B} ($297{,}648$ unshielded native slots; base: Known $98.2\%$, NQ $18.2\%$, MMLU $73.3\%$, GSM8K $95.3\%$ [$61/64$], WikiText PPL $15.23$). Every WONM run completes 1,000 sequential writes + 5 checkpoint evals in $\sim$10.5\,min on $1\times$ DGX Spark.}
+\caption{1,000-fact zero-replay continual learning on stock \texttt{Qwen/Qwen3-4B} ($297{,}648$ unshielded native slots. Base: Known $98.2\%$, NQ $18.2\%$, MMLU $73.3\%$, GSM8K $95.3\%$ [$61/64$], WikiText PPL $15.23$). Fill reports write-budget utilization $\rho = Nk/(q C_{\max} M_{\text{slots}})$ for $c \in \{1,4\}$ (equal to unique-slot fill when $c=1$), while soft rollover ($c=8$) lists unique-slot fill alongside write-budget $\rho$ in parentheses. Every WONM run completes 1,000 sequential writes + 5 checkpoint evals in $\sim$10.5\,min on $1\times$ DGX Spark.}
 \label{tab:horizon1000}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccccc}
 \toprule
 \textbf{Method ($t=1{,}000$, 0 Replay)} & \textbf{Fill} & \textbf{NEW F1} & \textbf{Early-100} & \textbf{Known F1 ($\Delta\%$)} & \textbf{NQ} & \textbf{MMLU} & \textbf{GSM8K} & \textbf{PPL} \\
 \midrule
 Full-FT ($\text{lr}=5\times 10^{-6}$) & 100\% & 46.0\% & 30.2\% & 81.1\% (-17.4\%) & 18.7\% & 73.7\% & 92.2\% & 12.55 \\
-LoRA $r=16$ ($\text{lr}=2\times 10^{-5}$) & --- & 34.9\% & 19.4\% & 73.9\% (-24.7\%) & 17.2\% & 71.6\% & 92.2\% & 12.21 \\
-LoRA $r=16$ ($\text{lr}=5\times 10^{-5}$) & --- & 7.8\% & 7.2\% & 21.1\% (-78.5\%) & 1.6\% & 29.8\% & 0.0\% & 12.33 \\
-Static WikiText-IDF ($c=999$) & --- & 8.6\% & 2.3\% & 22.1\% (-77.5\%) & 2.4\% & 29.5\% & 20.3\% & 15.42 \\
+LoRA $r=16$ ($\text{lr}=2\times 10^{-5}$) & N/A & 34.9\% & 19.4\% & 73.9\% (-24.7\%) & 17.2\% & 71.6\% & 92.2\% & 12.21 \\
+LoRA $r=16$ ($\text{lr}=5\times 10^{-5}$) & N/A & 7.8\% & 7.2\% & 21.1\% (-78.5\%) & 1.6\% & 29.8\% & 0.0\% & 12.33 \\
+Static WikiText-IDF ($c=999$) & N/A & 8.6\% & 2.3\% & 22.1\% (-77.5\%) & 2.4\% & 29.5\% & 20.3\% & 15.42 \\
 Random Write-Once ($c=1$) & 86.0\% & 2.9\% & 1.6\% & 12.3\% (-87.5\%) & 3.3\% & 43.2\% & 7.8\% & 87.69 \\
 \midrule
-WONM $k=256, c=1, s=0.25$ (saturated cliff) & 86.0\% & 14.0\% & 17.0\% & 39.4\% (-59.9\%) & 16.0\% & 74.7\% & 92.2\% & 15.46 \\
-WONM $k=256, c=8, \alpha=10$ (soft rollover) & 83.4\% & 61.5\% & 63.0\% & 76.9\% (-21.7\%) & 18.8\% & 73.7\% & \textbf{93.8\%} & 15.43 \\
+WONM $k=256, c=1, s=0.25$ (saturated cliff) & 86.0\% & 14.0\% & 16.7\% & 39.4\% (-59.9\%) & 10.3\% & 74.0\% & 92.2\% & 15.39 \\
+WONM $k=256, c=8, \alpha=10$ (soft rollover) & 83.4\% (10.8\% $\rho$) & 61.5\% & 63.0\% & 76.9\% (-21.7\%) & 18.8\% & 73.7\% & \textbf{93.8\%} & 15.43 \\
 \midrule
 \textbf{WONM $k=64, c=1, s=0.25$} & \textbf{21.5\%} & 78.0\% & 71.1\% & \textbf{94.2\% (-4.0\%)} & 20.6\% & 73.0\% & \textbf{93.8\%} & \textbf{15.38} \\
 \textbf{WONM $k=128, c=1, s=0.25$} & 43.0\% & 80.9\% & \textbf{73.5\%} & 91.4\% (-6.9\%) & 21.7\% & \textbf{73.7\%} & 90.6\% & 15.44 \\
-\textbf{WONM $k=128, c=1, s=0.35$} & 43.0\% & 82.5\% & 71.8\% & 88.5\% (-9.8\%) & 21.5\% & \textbf{73.7\%} & \textbf{93.8\%} & 15.53 \\
-\textbf{WONM $k=256, c=4, s=0.25$} & \textbf{21.5\%} & \textbf{83.1\%} & 73.2\% & 88.4\% (-9.9\%) & \textbf{22.8\%} & \textbf{73.7\%} & \textbf{93.8\%} & 15.47 \\
+\textbf{WONM $k=128, c=1, s=0.35$} & 43.0\% & 82.5\% & 71.8\% & 88.5\% (-9.8\%) & 21.4\% & \textbf{73.7\%} & \textbf{93.8\%} & 15.53 \\
+\textbf{WONM $k=256, c=4, s=0.25$} & \textbf{21.5\% ($\rho$)} & \textbf{83.1\%} & 73.2\% & 88.4\% (-9.9\%) & \textbf{22.8\%} & \textbf{73.7\%} & \textbf{93.8\%} & 15.47 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \begin{figure}[t]
@@ -296,9 +322,11 @@ WONM $k=256, c=8, \alpha=10$ (soft rollover) & 83.4\% & 61.5\% & 63.0\% & 76.9\%
 
 Table~\ref{tab:horizon1000} and Figure~\ref{fig:horizon1000} directly confirm Proposition~\ref{prop:saturation}'s Memory Capacity Law:
 \begin{itemize}
-  \item \textbf{Exact Fill-Ratio Collapse:} At $k=256, c=1$, WONM holds a strong flatline through $t=500$ ($43.0\%$ fill: $84.5\%$ New, $93.7\%$ Known) before hitting a sharp Hopfield-like saturation cliff at $t=1{,}000$ ($86.0\%$ fill: $14.0\%$ New). Halving $k=256 \to 128$ (moving $t=1{,}000$ to the exact same $43.0\%$ fill) erases the cliff on the first try (\textbf{80.9\% New F1}, \textbf{73.5\% Early-100} = $3.8\times$ LoRA, \textbf{-6.9\% Known}, \textbf{73.7\% MMLU}).
-  \item \textbf{Ultra-Low Forgetting at $k=64$ ($0.018\%$ of model/fact):} At $21.5\%$ fill, \texttt{WONM k=64} retains \textbf{78.0\% New F1} across 1,000 sequential facts with just \textbf{-4.0\% Known forgetting}, \textbf{93.8\% GSM8K} ($60/64$ vs.\ $61/64$ base), \textbf{73.0\% MMLU}, and \textbf{15.38 PPL} ($+0.15$)---leaving $>2{,}000$-fact headroom even on a 4B dense model. Allowing bounded reuse ($k=256, c=4$) pushes $t=1{,}000$ plasticity further to \textbf{83.1\% New F1} ($93.8\%$ GSM8K, $22.8\%$ NQ).
-  \item \textbf{Clipped Per-Layer Plasticity Boost \& Soft-Rollover Rescue (\texttt{v6\_horizon\_fix}):} Adding per-layer RMS-scaled clipped budgeting ($\lambda_{\max}=0.75, \eta=0.30$) boosts mid-horizon recall dramatically: \texttt{clipped\_global\_k256} reaches \textbf{92.3\% at $t=250$}, \textbf{89.5\% at $t=500$} (\textbf{91.2\% Early-100}, $74.4\%$ MMLU), and \textbf{86.2\% at $t=750$} ($64.5\%$ fill); \texttt{perlayer\_clipped\_k128} lifts $t=100$ recall by \textbf{+9.8 pp} over unclipped $k=128$ ($89.9\%$ vs.\ $80.1\%$) and holds $85.9\%$ through $t=750$; and \texttt{softdecay\_perlayer\_k256} ($\alpha=10, c_{\max}=8$) rescues saturated $83\%$--$86\%$ fill at $t=1{,}000$ from \textbf{14.0\% $\to$ 61.5\% New F1} ($39.4\% \to 76.9\%$ Known, $93.8\%$ GSM8K). Notably, aggressive per-layer norm at $\eta=0.30$ incurs higher cumulative early-layer drift by $t=1{,}000$ on $k=128$ ($59.2\%$ vs.\ $80.9\%$ for global $\eta=0.25$), highlighting a clean plasticity-vs-horizon knob between global $\eta=0.25$ and per-layer clipped $\eta=0.30$.
+  \item \textbf{Exact Fill-Ratio Collapse:} At $k=256, c=1, s=0.25$, WONM holds a strong flatline through $t=500$ ($43.0\%$ fill: $82.7\%$ New, $92.0\%$ Known) before hitting a sharp Hopfield-like saturation cliff at $t=1{,}000$ ($86.0\%$ fill: $14.0\%$ New).
+  At $s=0.35$, it similarly holds $84.5\%$ New and $93.7\%$ Known at $t=500$ before dropping to $35.7\%$ at $t=1{,}000$.
+  Halving $k=256 \to 128$ (moving $t=1{,}000$ to the exact same $43.0\%$ fill) erases the cliff on the first try (\textbf{80.9\% New F1}, \textbf{73.5\% Early-100} = $3.8\times$ LoRA, \textbf{-6.9\% Known}, \textbf{73.7\% MMLU}).
+  \item \textbf{Ultra-Low Forgetting at $k=64$ ($0.018\%$ of model/fact):} At $21.5\%$ fill, \texttt{WONM k=64} retains \textbf{78.0\% New F1} across 1,000 sequential facts with just \textbf{-4.0\% Known forgetting}, \textbf{93.8\% GSM8K} ($60/64$ vs.\ $61/64$ base), \textbf{73.0\% MMLU}, and \textbf{15.38 PPL} ($+0.15$), leaving $>2{,}000$-fact headroom even on a 4B dense model. Allowing bounded reuse ($k=256, c=4$) pushes $t=1{,}000$ plasticity further to \textbf{83.1\% New F1} ($93.8\%$ GSM8K, $22.8\%$ NQ).
+  \item \textbf{Clipped Per-Layer Plasticity Boost \& Soft-Rollover Rescue (\texttt{v6\_horizon\_fix}):} Adding per-layer RMS-scaled clipped budgeting ($\lambda_{\max}=0.75, \eta=0.30$) boosts mid-horizon recall dramatically. Specifically, \texttt{clipped\_global\_k256} reaches \textbf{92.3\% at $t=250$}, \textbf{89.5\% at $t=500$} (\textbf{91.2\% Early-100}, $74.4\%$ MMLU), and \textbf{86.2\% at $t=750$} ($64.5\%$ fill). Meanwhile, \texttt{perlayer\_clipped\_k128} lifts $t=100$ recall by \textbf{+9.8 pp} over unclipped $k=128$ ($89.9\%$ vs.\ $80.1\%$) and holds $85.9\%$ through $t=750$, and \texttt{softdecay\_perlayer\_k256} ($\alpha=10, c_{\max}=8$) rescues saturated $83\%$--$86\%$ unique fill at $t=1{,}000$ from \textbf{14.0\% $\to$ 61.5\% New F1} ($39.4\% \to 76.9\%$ Known, $93.8\%$ GSM8K). Notably, aggressive per-layer norm at $\eta=0.30$ incurs higher cumulative early-layer drift by $t=1{,}000$ on $k=128$ ($59.2\%$ vs.\ $80.9\%$ for global $\eta=0.25$), highlighting a clean plasticity-vs-horizon knob between global $\eta=0.25$ and per-layer clipped $\eta=0.30$.
 \end{itemize}
 
 \subsection{Raw Document-to-QA (\texttt{SG-WONM}/\texttt{SC-WONM}) and Latent 2-Hop Composition}
@@ -307,8 +335,9 @@ Table~\ref{tab:horizon1000} and Figure~\ref{fig:horizon1000} directly confirm Pr
 \begin{table}[t]
 \centering
 \scriptsize
-\caption{Raw unstructured document assimilation ($N=80$ raw documents, zero QA supervision in stream) and strict zero-contamination latent 2-hop composition ($N=30$: novel $A\to B$ + pretrained $B\to C \implies$ unseen $A\to C$, base $B\to C = 100\%$, $A\to B = A\to C = 0\%$) on \texttt{Qwen/Qwen3-1.7B} (archived) and \texttt{Qwen/Qwen3-4B} (Part 1 completed). Exact full-vocabulary $\mathrm{KL}(p_{\text{base}}\,\|\,p_{\text{post}})$ on WikiText-103 exposes LoRA's hidden distributional drift.}
+\caption{Raw document assimilation ($N=80$ 2-sentence declarative encyclopedia notes with zero QA supervision in the stream, contrasted with real multi-paragraph Wikipedia passages in Section~\ref{sec:redteam}) and strict zero-contamination latent 2-hop composition ($N=28$--$30$: novel $A\to B$ + pretrained $B\to C \implies$ unseen $A\to C$, base $B\to C = 100\%$, $A\to B = A\to C = 0\%$) across four models and two families (\texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-1.7B} [Llama], \texttt{Qwen3-1.7B}, and \texttt{Qwen3-4B}). In Part~1, \texttt{SC-WONM} runs 3 passes (12 sparse updates per document, 960 sparse updates total, 266.5\,s on \texttt{Qwen3-4B}) vs.\ 5 passes (50 mini-batch AdamW steps, 540.9\,s) for \texttt{SEAL-LoRA}. Every Part~2 row reports one exact single-run JSON configuration. Exact full-vocabulary $\mathrm{KL}(p_{\text{base}}\,\|\,p_{\text{post}})$ on WikiText-103 exposes LoRA's hidden distributional drift.}
 \label{tab:doc2hop}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llccccc}
 \toprule
 \multicolumn{7}{l}{\textbf{Part 1A: Raw Document $\to$ Unseen QA (\texttt{Qwen/Qwen3-1.7B}, $N=80$, base Known $98.6\%$, PPL $23.26$)}} \\
@@ -331,7 +360,7 @@ SEAL-LoRA ($\text{mb}=8, 2\times 10^{-4}$) & all & 27.4\% & 25.0\% & 36.3\% (-62
 SC-WONM ($k=256, s=0.35$) & per-layer all & 49.4\% & 43.8\% & 85.8\% (-11.8\%) & 73.7\% & 0.00525 \\
 \textbf{SC-WONM ($k=512, s=0.35$)} & \textbf{per-layer all} & \textbf{59.2\%} & \textbf{49.2\%} & 84.6\% (-13.0\%) & \textbf{73.3\%} & \textbf{0.00633} \\
 \midrule
-\multicolumn{7}{l}{\textbf{Part 1C: Second Model Family --- Llama Architecture (\texttt{SmolLM2-1.7B-Instruct}, $N=80$, base Known $97.2\%$, MMLU $46.7\%$)}} \\
+\multicolumn{7}{l}{\textbf{Part 1C: Second Model Family (Llama Architecture, \texttt{SmolLM2-1.7B-Instruct}, $N=80$, base Known $97.2\%$, MMLU $46.7\%$)}} \\
 \midrule
 SEAL-LoRA ($\text{mb}=8, 2\times 10^{-4}$) & all & 26.9\% & 24.3\% & 81.2\% (-16.5\%) & 43.5\% & 0.05953 \\
 \textbf{SC-WONM ($k=512, s=0.35$)} & \textbf{per-layer all} & \textbf{43.8\%} & \textbf{38.5\%} & \textbf{88.5\% (-9.0\%)} & \textbf{46.3\%} & \textbf{0.00195} \\
@@ -340,46 +369,52 @@ SEAL-LoRA ($\text{mb}=8, 2\times 10^{-4}$) & all & 26.9\% & 24.3\% & 81.2\% (-16
 \midrule
 \textbf{Model / Method} & \textbf{Hop-1 Exact / Para} & \textbf{2-Hop Direct} & \textbf{2-Hop CoT} & \textbf{Bridge $B\to C$} & \textbf{Known F1} & \textbf{Exact WT KL} \\
 \midrule
-\texttt{Qwen2.5-0.5B}: Best LoRA ($\text{mb}=8$) & 50.0\% / 53.6\% & 0.0\% & 0.0\% & 10.7\%--25.0\% & 10.7\%--29.2\% & 0.42495 \\
-\texttt{Qwen2.5-0.5B}: \textbf{WONM} (global / per-layer) & \textbf{96.4\% / 92.9\%} & \textbf{25.0\%} & \textbf{21.4\%} & \textbf{92.9\%} & \textbf{81.6\%--83.6\%} & \textbf{0.01176} \\
+\texttt{Qwen2.5-0.5B}: LoRA ($\text{mb}=8, 2\times 10^{-4}$) & 46.4\% / 50.0\% & 0.0\% & 0.0\% & 25.0\% & 29.2\% & 0.42495 \\
+\texttt{Qwen2.5-0.5B}: LoRA ($\text{mb}=8, 5\times 10^{-4}$) & 50.0\% / 53.6\% & 0.0\% & 0.0\% & 10.7\% & 10.7\% & 0.55208 \\
+\texttt{Qwen2.5-0.5B}: WONM Per-Layer ($s=0.30$) & 92.9\% / 89.3\% & 17.9\% & \textbf{21.4\%} & \textbf{92.9\%} & \textbf{83.6\%} & \textbf{0.01176} \\
+\texttt{Qwen2.5-0.5B}: \textbf{WONM Global-Late} & \textbf{96.4\% / 92.9\%} & \textbf{25.0\%} & \textbf{21.4\%} & \textbf{92.9\%} & 81.6\% & 0.01587 \\
 \midrule
-\texttt{SmolLM2-1.7B} (Llama): Best LoRA ($\text{mb}=8$) & 46.7\% / 36.7\% & 13.3\% & 20.0\% & 90.0\% & 54.8\% (-43.6\%) & 0.37912 \\
-\texttt{SmolLM2-1.7B} (Llama): \textbf{WONM} (global / per-layer) & \textbf{76.7\% / 56.7\%} & \textbf{20.0\%} & 10.0\% & \textbf{100.0\%} & \textbf{92.2\%--93.2\%} & \textbf{0.00163} \\
+\texttt{SmolLM2-1.7B} (Llama): Best LoRA ($\text{mb}=8, 5\times 10^{-4}$) & 46.7\% / 36.7\% & 13.3\% & \textbf{20.0\%} & 90.0\% & 54.8\% & 0.37912 \\
+\texttt{SmolLM2-1.7B} (Llama): WONM Per-Layer ($s=0.45$) & \textbf{76.7\% / 56.7\%} & 16.7\% & 10.0\% & \textbf{100.0\%} & 92.2\% & 0.00210 \\
+\texttt{SmolLM2-1.7B} (Llama): \textbf{WONM Global-Late} & \textbf{76.7\%} / 40.0\% & \textbf{20.0\%} & 10.0\% & \textbf{100.0\%} & \textbf{93.2\%} & \textbf{0.00163} \\
 \midrule
-\texttt{Qwen3-1.7B}: LoRA ($\text{bsz}=1$ / $\text{mb}=8$) & 3.3\% / 3.3\% & 0.0\% & 0.0\% & 73.3\%--80.0\% & 36.5\%--60.9\% & 0.04617 \\
+\texttt{Qwen3-1.7B}: LoRA ($\text{bsz}=1, 2\times 10^{-5}$) & 3.3\% / 3.3\% & 0.0\% & 0.0\% & 73.3\% & 60.9\% & 0.04617 \\
+\texttt{Qwen3-1.7B}: LoRA ($\text{mb}=8, 10^{-4}$) & 3.3\% / 3.3\% & 0.0\% & 0.0\% & 80.0\% & 36.5\% & 0.09161 \\
 \texttt{Qwen3-1.7B}: WONM Global-Late ($49.1\%$ last5) & 76.7\% / 73.3\% & 16.7\% & 23.3\% & \textbf{100.0\%} & \textbf{88.9\%} & \textbf{0.00278} \\
 \texttt{Qwen3-1.7B}: \textbf{WONM Per-Layer All} & \textbf{90.0\% / 83.3\%} & \textbf{36.7\%} & \textbf{40.0\%} & \textbf{100.0\%} & 83.8\% & 0.00457 \\
 \midrule
 \texttt{Qwen3-4B}: Best LoRA ($\text{mb}=8, 2\times 10^{-4}$) & 43.3\% / 33.3\% & 0.0\% & 13.3\% & 50.0\% & 34.0\% & 0.85162 \\
 \texttt{Qwen3-4B}: WONM Per-Layer ($s=0.45$) & \textbf{93.3\% / 90.0\%} & 46.7\% & 23.3\% & \textbf{100.0\%} & \textbf{90.9\%} & 0.00375 \\
-\texttt{Qwen3-4B}: \textbf{WONM Early-Mid ($[15\%,65\%]$)} & \textbf{93.3\% / 83.3\%} & \textbf{60.0\%} & \textbf{36.7\%} & \textbf{100.0\%} & 72.0\% & \textbf{0.00239} \\
+\texttt{Qwen3-4B}: \textbf{WONM Early-Mid ($[15\%,65\%]$)} & \textbf{93.3\%} / 83.3\% & \textbf{60.0\%} & \textbf{36.7\%} & \textbf{100.0\%} & 72.0\% & \textbf{0.00239} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{../figures/fig6_wonm_3scale_doc_twohop.pdf}
-  \caption{Cross-scale and cross-family Document-to-QA and latent 2-hop composition across 4 models / 2 families (\texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-1.7B} [Llama architecture], \texttt{Qwen3-1.7B}, and \texttt{Qwen3-4B}). (Left) \texttt{SC-WONM} beats SEAL-LoRA on every model ($30.2\% \to 43.8\% \to 56.5\% \to 59.2\%$) at $5.5\times$--$41\times$ lower exact WikiText KL. (Right) Latent 2-hop direct accuracy scales to $60.0\%$ while preserving $92\%$--$100\%$ bridge retention at $180\times$--$232\times$ lower KL than LoRA.}
+  \caption{Cross-scale and cross-family Document-to-QA and latent 2-hop composition across 4 models / 2 families (\texttt{Qwen2.5-0.5B}, \texttt{SmolLM2-1.7B} [Llama architecture], \texttt{Qwen3-1.7B}, and \texttt{Qwen3-4B}). (Left) \texttt{SC-WONM} beats SEAL-LoRA on every model ($30.2\% \to 43.8\% \to 56.5\% \to 59.2\%$) at $5.5\times$--$41\times$ lower exact WikiText KL. (Right) Latent 2-hop direct accuracy scales to $60.0\%$ while preserving $92.9\%$--$100\%$ bridge retention at $20\times$--$356\times$ lower KL than mini-batch LoRA ($10\times$--$356\times$ across all LoRA configurations).}
   \label{fig:doc2hop}
 \end{figure}
 
 Table~\ref{tab:doc2hop} and Figure~\ref{fig:doc2hop} resolve two fundamental open questions for native-memory continual learning:
 \begin{enumerate}
-  \item \textbf{Unstructured Raw Documents Without Catastrophic Drift:} On \texttt{Qwen3-1.7B}, \texttt{SC-WONM} (\texttt{per\_layer}) reaches \textbf{56.5\% Unseen Q F1} and \textbf{54.2\% Paraphrase Q F1}---$3.05\times$--$3.21\times$ higher than SEAL-LoRA ($18.5\% / 16.9\%$) at \textbf{20$\times$ lower exact WikiText KL} ($0.0105$ vs.\ $0.2135$). On \texttt{Qwen3-4B}, \texttt{SC-WONM} reaches \textbf{59.2\% Unseen Q / 49.2\% Para Q} vs.\ best SEAL-LoRA $27.4\%$ ($-62.7\%$ Known!) at \textbf{41$\times$ lower exact KL} ($0.0063$ vs.\ $0.2587$), while pure zero-generation \texttt{SG-WONM} hits \textbf{22.8\% / 23.1\%} at just \textbf{-2.5\% Known} ($\mathrm{KL}=0.00398$).
-  \item \textbf{Causal Depth Governs 2-Hop Composition:} Global top-$k$ places $49.1\%$ of writes in the last 5 layers, leaving too few downstream layers to retrieve $B\to C$ in a single pass ($16.7\%$ Direct / $23.3\%$ CoT). Conversely, restricting strictly to mid-layers ($0\%$ last5) breaks output binding ($3.3\%$ 2-hop, $23.6\%$ Doc-to-QA). Balancing slots across \emph{all} layers (\texttt{per\_layer}, $17.6\%$ last5) simultaneously provides early-layer injection for latent composition and late-layer readout binding, more than doubling 2-hop Direct recall ($16.7\% \to \mathbf{36.7\%}$) and boosting CoT to $\mathbf{40.0\%}$ ($100\%$ bridge retention, $90.0\%$ Hop-1 Exact, $83.3\%$ Hop-1 Para) while LoRA remains at $\mathbf{0.0\%}$.
+  \item \textbf{Unstructured Raw Documents Without Catastrophic Drift:} On \texttt{Qwen3-1.7B}, \texttt{SC-WONM} (\texttt{per\_layer}) reaches \textbf{56.5\% Unseen Q F1} and \textbf{54.2\% Paraphrase Q F1}, which is $3.05\times$--$3.21\times$ higher than SEAL-LoRA ($18.5\% / 16.9\%$) at \textbf{20$\times$ lower exact WikiText KL} ($0.0105$ vs.\ $0.2135$). On \texttt{Qwen3-4B}, \texttt{SC-WONM} reaches \textbf{59.2\% Unseen Q / 49.2\% Para Q} vs.\ best SEAL-LoRA $27.4\%$ ($-62.7\%$ Known) at \textbf{41$\times$ lower exact KL} ($0.0063$ vs.\ $0.2587$), while pure zero-generation \texttt{SG-WONM} hits \textbf{22.8\% / 23.1\%} at just \textbf{-2.5\% Known} ($\mathrm{KL}=0.00398$).
+  \item \textbf{Causal Depth Governs 2-Hop Composition:} Global top-$k$ places $49.1\%$ of writes in the last 5 layers of \texttt{Qwen3-1.7B}, leaving too few downstream layers to retrieve $B\to C$ in a single pass ($16.7\%$ Direct / $23.3\%$ CoT). Conversely, restricting strictly to mid-layers ($0\%$ last5) breaks output binding ($3.3\%$ 2-hop, $23.6\%$ Doc-to-QA). Balancing slots across \emph{all} layers (\texttt{per\_layer}, $17.6\%$ last5) simultaneously provides early-layer injection for latent composition and late-layer readout binding, more than doubling 2-hop Direct recall ($16.7\% \to \mathbf{36.7\%}$) and boosting CoT to $\mathbf{40.0\%}$ ($100\%$ bridge retention, $90.0\%$ Hop-1 Exact, $83.3\%$ Hop-1 Para) while LoRA remains at $\mathbf{0.0\%}$. Scaling to \texttt{Qwen3-4B} lifts 2-hop Direct accuracy further to \textbf{46.7\%} under \texttt{per\_layer} ($90.9\%$ Known) and \textbf{60.0\% Direct / 36.7\% CoT} under early-mid $[15\%,65\%]$ depth targeting ($100\%$ bridge retention, $\mathrm{KL}=0.00239$ vs.\ $0.85162$ for LoRA).
 \end{enumerate}
 
 \subsection{Red-Team Audit: Strong Continual Baselines on Zero-Overlap Paraphrases and Raw Wikipedia Passages}
 \label{sec:redteam}
 
-To stress-test WONM against strong continual-learning baselines beyond online $\text{bsz}=1$ LoRA, we evaluate 17 configurations on stock \texttt{Qwen/Qwen3-4B} ($N=100$, stratified \texttt{MMLU-570}, zero replay) across two strict transfer modes: (i) \textbf{Zero-Overlap Paraphrase QA} (unseen reworded evaluation questions, mean token Jaccard $0.424$) and (ii) \textbf{Raw Wikipedia Document-to-QA} (training purely on encyclopedia passages with zero question strings). Baselines include 4-epoch mini-batch LoRA ($\text{mb}=8$), L2-SP regularized LoRA, LiT random sparse coordinate optimization~\citep{lei2026lit} ($3.63\text{M}$ active coordinates), and AlphaEdit-style dense null-space projection across mid layers ($L_{9\dots 28}$).
+To stress-test WONM against strong continual-learning baselines beyond online $\text{bsz}=1$ LoRA, we evaluate 17 configurations per mode (34 runs total) on stock \texttt{Qwen/Qwen3-4B} ($N=100$, stratified \texttt{MMLU-570}, zero replay) across two strict transfer modes: (i) \textbf{Zero-Overlap Paraphrase QA} (unseen reworded evaluation questions, mean token Jaccard $0.424$) and (ii) \textbf{Raw Wikipedia Document-to-QA} (training purely on real multi-paragraph encyclopedia passages with zero question strings). Baselines include 4-epoch mini-batch LoRA ($\text{mb}=8$), L2-SP regularized LoRA, faithful AdamW LiT random sparse coordinate optimization~\citep{lei2026lit} ($3.63\text{M}$ active coordinates), and AlphaEdit-style dense null-space projection across mid layers ($L_{9\dots 28}$). As summarized in Table~\ref{tab:redteam} and Figure~\ref{fig:redteam}, WONM dominates every baseline in both regimes. On Mode~1 (zero-overlap paraphrases), WONM reaches \textbf{63.5\% Para F1} (\texttt{per\_layer}) and \textbf{87.5\% Exact F1} (\texttt{global}) in $31.7$--$32.5\text{ s}$ with $-3.8\%$ to $-6.7\%$ Known forgetting, outperforming 4-epoch mini-batch LoRA ($59.3\%$ Para, $-28.0\%$ Known), L2-SP ($48.4\%$, $-18.0\%$), LiT ($45.6\%$, $-34.4\%$), and dense null-space projection ($45.9\%$, $-28.1\%$). On Mode~2 (real multi-paragraph Wikipedia passages), WONM leads with \textbf{17.5\% Exact} (\texttt{global}) and \textbf{15.5\% Para F1} (\texttt{global-prompt}) while losing just $-0.8\%$ to $-2.9\%$ Known F1 ($5.3\times$--$23\times$ less forgetting than all baselines).
 
 \begin{table}[t]
 \centering
 \scriptsize
 \caption{Red-team audit on stock \texttt{Qwen/Qwen3-4B} ($N=100$, zero replay, \texttt{MMLU-570}, base Known $98.9\%$, MMLU $70.9\%$, WT PPL $15.23$). WONM dominates every baseline on both zero-overlap paraphrase QA and raw Wikipedia document-to-QA with $4.2\times$--$23\times$ lower forgetting.}
 \label{tab:redteam}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccccc}
 \toprule
 \multicolumn{7}{l}{\textbf{Mode 1: Zero-Overlap Paraphrase QA ($N=100$, mean Jaccard $0.424$)}} \\
@@ -407,7 +442,8 @@ Dense Null-Space (mid, $s=0.6$) & 116.6s & 11.8\% & 8.9\% & 70.4\% (-28.8\%) & 6
 \textbf{WONM Per-Layer ($k=512$)} & 70.7s & 16.1\% & 12.9\% & 97.2\% (-1.8\%) & 69.7\% & 15.17 \\
 \textbf{WONM Global-Prompt ($k=512$)} & \textbf{70.6s} & 14.5\% & \textbf{15.5\%} & 96.1\% (-2.9\%) & 69.7\% & 15.06 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \begin{figure}[t]
@@ -419,17 +455,19 @@ Dense Null-Space (mid, $s=0.6$) & 116.6s & 11.8\% & 8.9\% & 70.4\% (-28.8\%) & 6
 
 \subsection{In-Progress Multi-Family 30B MoE Scaling and Executable Coding Skills}
 \label{sec:scaling}
-Native BF16 Sparse-Delta Folding evaluation (\texttt{wonm\_moe\_v2.py}) is actively running on stock \texttt{Qwen/Qwen3-30B-A3B-Instruct-2507} ($4.72\text{M}$ native SwiGLU expert slots, $93.75\%$ hard router sparsity) on 1$\times$ DGX Spark, followed by \texttt{google/gemma-4-26B-A4B-it} ($2.70\text{M}$ GeGLU slots, third model family) and \texttt{wonm\_code\_skill\_bench.py} (20 zero-contamination executable Python SDK skills).
+Native BF16 Sparse-Delta Folding evaluation (\texttt{wonm\_moe\_v2.py}) is actively running on stock \texttt{Qwen/Qwen3-30B-A3B-Instruct-2507} ($4.72\text{M}$ native SwiGLU expert slots, $93.75\%$ hard router sparsity) on 1$\times$ DGX Spark, followed by \texttt{google/gemma-4-26B-A4B-it} ($2.70\text{M}$ GeGLU slots, third model family) and \texttt{wonm\_code\_skill\_v2.py} (24 zero-contamination executable Python SDK skills). Because standard PEFT LoRA wraps \texttt{nn.Linear} layers rather than fused 3D expert tensors on \texttt{Qwen3-30B-A3B}, the MoE LoRA baseline adapts attention projections (\texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj}) while WONM updates native routed expert $W_{\text{down}}$ columns directly.
 
+\FloatBarrier
 \section{Limitations and Discussion}
 \label{sec:discussion}
 
 \paragraph{Capacity Law and Why Frontier MoEs Are Native Lifelong Memory Substrates.}
-Proposition~\ref{prop:saturation} and Table~\ref{tab:horizon1000} show that write-once capacity scales strictly with unlocked slot count $M_{\text{slots}}$. While a 4B dense model ($298\text{K}$ unshielded slots) already absorbs $1{,}000$--$2{,}000$ facts at $k=64$ with $-4.0\%$ forgetting, fine-grained MoEs naturally multiply $M_{\text{slots}}$ by $10\times$--$200\times$ ($4.72\text{M}$ slots in 30B MoEs; $66.1\text{M}$ hard-zero $\text{ReLU}^2$ slots in 1.1T frontier MoEs) while cutting active co-activation $m_l^{\max}$ via top-$K$ routing (Proposition~\ref{prop:bound}). Combined with our companion finding of $88.6\%$--$99.6\%$ deep activation sparsity in 2.8T \texttt{Kimi-K3.1-Pro}~\citep{ahmed2026kimispark}, frontier MoEs appear uniquely well-suited to zero-overhead lifelong native memory.
+Proposition~\ref{prop:saturation} and Table~\ref{tab:horizon1000} show that write-once capacity scales strictly with unlocked slot count $M_{\text{slots}}$. While a 4B dense model ($298\text{K}$ unshielded slots) already absorbs $1{,}000$--$2{,}000$ facts at $k=64$ with $-4.0\%$ forgetting, fine-grained MoEs naturally multiply $M_{\text{slots}}$ by $10\times$--$200\times$ ($4.72\text{M}$ slots in 30B MoEs and $66.1\text{M}$ hard-zero $\text{ReLU}^2$ slots in 1.1T frontier MoEs) while cutting active co-activation $m_l^{\max}$ via top-$K$ routing (Proposition~\ref{prop:bound}). Combined with our companion finding of $88.6\%$--$99.6\%$ deep activation sparsity in 2.8T \texttt{Kimi-K3.1-Pro}~\citep{ahmed2026kimispark}, frontier MoEs appear uniquely well-suited to zero-overhead lifelong native memory.
 
 \paragraph{Remaining Headroom in Compositional Reasoning and Multi-Step Consolidation.}
-While full-depth \texttt{per\_layer} allocation doubled 2-hop direct reasoning to $36.7\%$ ($40.0\%$ CoT) on a small 1.7B model and \texttt{SC-WONM} hit $59.2\%$ Doc-to-QA on 4B, gap remains relative to exact-format recall ($80\%$--$92\%$), and 1.7B's $k=512$ slot budget still incurred $-15\%$ to $-18.7\%$ Known forgetting on that tiny backbone. Scaling \texttt{SC-WONM} and 2-hop composition to 4B and 30B+ MoEs with tighter $k=64$--$128$ budgets and verifying executable coding-skill acquisition remain key next steps before camera-ready release.
+Scaling from 1.7B to 4B lifted \texttt{SC-WONM} to $59.2\%$ Doc-to-QA and unlocked $60.0\%$ latent 2-hop Direct accuracy ($100\%$ bridge retention), while reducing 4B \texttt{per\_layer} Known forgetting relative to 1.7B ($-9.1\%$ vs.\ $-16.2\%$ on 2-hop and $-13.0\%$ vs.\ $-18.7\%$ on \texttt{SC-WONM}). Nevertheless, a clear gap remains between single-pass raw-prose assimilation ($15.5\%$--$22.8\%$) or 2-hop transfer ($46.7\%$--$60.0\%$) and exact-format factual recall ($80\%$--$92\%$). Completing our 30B+ MoE trajectory benchmarks (\texttt{Qwen3-30B-A3B} and \texttt{Gemma-4-26B-A4B}), testing tighter $k=64$--$128$ budgets on \texttt{SC-WONM} and 2-hop streams, and validating executable coding-skill acquisition across 24 novel Python SDKs remain key next steps before camera-ready release.
 
+\FloatBarrier
 \bibliographystyle{plainnat}
 \bibliography{references}
 

@@ -13,6 +13,7 @@ Measures:
        - Pairwise Jaccard overlap between top-k neurons of DIFFERENT facts!
        - Layer-wise concentration of the most fact-specific neurons.
 """
+from pathlib import Path
 import os, json, time, math, argparse
 import torch
 import numpy as np
@@ -26,7 +27,7 @@ def main():
     ap.add_argument("--bg-chunks", type=int, default=128)
     ap.add_argument("--bg-seqlen", type=int, default=256)
     ap.add_argument("--n-facts", type=int, default=20)
-    ap.add_argument("--out", default="/workspace/cl-breakthrough/results/probe_swiglu_qwen3_4b.json")
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "results" / "probe_swiglu_qwen3_4b.json"))
     args = ap.parse_args()
 
     t0 = time.time()

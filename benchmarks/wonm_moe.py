@@ -13,6 +13,7 @@ Key engineering innovation (Zero-Overhead Sparse-Delta Folding):
   - Restores exact original weights between runs in <0.05s via a tiny undo ledger (<2 GB).
   - Enables native BF16 continual learning of 30B-35B MoEs on 1x DGX Spark (where Full-FT OOMs at 240+ GB).
 """
+from pathlib import Path
 import os, re, sys, json, time, math, argparse
 import numpy as np
 import torch
@@ -517,7 +518,7 @@ def run_lora_moe_stream(model, tok, stream, splits, mmlu_items, wt_val_ids, base
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3-30B-A3B-Instruct-2507")
-    ap.add_argument("--workdir", default="/workspace/cl-breakthrough")
+    ap.add_argument("--workdir", default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument("--n-train", type=int, default=500)
     ap.add_argument("--checkpoints", default="100,250,500")
     ap.add_argument("--steps-per-fact", type=int, default=3)
@@ -531,7 +532,7 @@ def main():
     checkpoints = [int(x) for x in args.checkpoints.split(",") if int(x) <= args.n_train]
 
     t0 = time.time()
-    print(f"Loading MoE {args.model} in BF16 on Spark...", flush=True)
+    print(f"Loading MoE {args.model} in BF16 on GPU...", flush=True)
     tok = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16, device_map="cuda")
     print(f"Loaded {args.model} in {time.time()-t0:.1f}s, VRAM={torch.cuda.memory_allocated()/1e9:.2f}GB", flush=True)

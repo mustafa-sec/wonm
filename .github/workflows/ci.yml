@@ -1,0 +1,40 @@
+name: WONM CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-sanitize:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install CPU PyTorch and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install pytest numpy
+          pip install --no-deps -e .
+
+      - name: Run WONM CPU pytest suite
+        run: pytest -v tests/test_wonm.py
+
+      - name: Run WONM CPU smoke demo
+        run: python demo_wonm.py --cpu-smoke
+
+      - name: Run pre-publish sanitization and style scanner
+        run: python scripts/sanitize_check.py .

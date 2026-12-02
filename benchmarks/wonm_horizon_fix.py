@@ -23,6 +23,7 @@ Tests the exact algorithmic fixes diagnosed from the t=500 -> t=1,000 cliff on Q
 
 Zero conflict with active scripts; writes to `results/v6_horizon_fix_<tag>.json`.
 """
+from pathlib import Path
 import argparse
 import json
 import math
@@ -335,7 +336,7 @@ def run_trajectory(
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="Qwen/Qwen3-4B")
-    ap.add_argument("--workdir", default="/workspace/cl-breakthrough")
+    ap.add_argument("--workdir", default=str(Path(__file__).resolve().parent.parent))
     args = ap.parse_args()
 
     tag = args.model.replace("/", "_").lower()

@@ -7,13 +7,20 @@ name = "wonm"
 version = "0.2.0"
 description = "Write-Once Native Memory (WONM): Zero-forgetting continual learning natively inside standard pretrained LLMs and MoEs."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Mustafa Ahmed" }]
 requires-python = ">=3.10"
 dependencies = ["torch>=2.2"]
 
+[project.urls]
+Homepage = "https://github.com/mustafa-sec/wonm"
+Repository = "https://github.com/mustafa-sec/wonm"
+Issues = "https://github.com/mustafa-sec/wonm/issues"
+
 [project.optional-dependencies]
-bench = ["transformers>=4.48", "datasets", "peft", "numpy", "matplotlib"]
+bench = ["transformers>=4.48", "accelerate", "datasets", "peft", "numpy", "matplotlib"]
+dev = ["pytest", "numpy"]
 
 [tool.setuptools]
 py-modules = ["wonm"]
