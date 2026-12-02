@@ -727,15 +727,19 @@ def run_wonm_moe_stream(
 
 
 def discover_lora_targets(model: nn.Module) -> list[str]:
-    """Finds all standard nn.Linear attention + dense/shared MLP targets (excluding MoE router gate)."""
+    """Finds exact full module names of all text-decoder nn.Linear attention + shared MLP targets (excluding vision/audio towers & MoE router)."""
     candidates = {"q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"}
-    found = set()
+    found = []
     for name, mod in model.named_modules():
-        if isinstance(mod, nn.Linear):
-            leaf = name.split(".")[-1]
-            if leaf in candidates:
-                found.add(leaf)
-    return sorted(found) if found else ["q_proj", "k_proj", "v_proj", "o_proj"]
+        if not isinstance(mod, nn.Linear):
+            continue
+        low = name.lower()
+        if "vision" in low or "audio" in low or "mm_projector" in low or "multi_modal" in low:
+            continue
+        leaf = name.split(".")[-1]
+        if leaf in candidates:
+            found.append(name)
+    return found if found else ["q_proj", "k_proj", "v_proj", "o_proj"]
 
 
 def run_lora_moe_fair(
@@ -745,6 +749,7 @@ def run_lora_moe_fair(
 ):
     """Fair mini-batch (grad-accumulated, 0 extra VRAM) LoRA on all nn.Linear targets."""
     targets = discover_lora_targets(model)
+    target_leaves = sorted(set(t.split(".")[-1] for t in targets))
     cfg = LoraConfig(
         r=16, lora_alpha=32, target_modules=targets,
         lora_dropout=0.0, bias="none", task_type="CAUSAL_LM",
@@ -753,9 +758,9 @@ def run_lora_moe_fair(
     pm.train()
     tr = [p for p in pm.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(tr, lr=lr, weight_decay=0.0, fused=True)
-    traj = {"method": f"lora_bsz{batch_size}", "targets": targets, "scale": lr, "batch_size": batch_size, "points": []}
+    traj = {"method": f"lora_bsz{batch_size}", "targets": target_leaves, "n_target_modules": len(targets), "scale": lr, "batch_size": batch_size, "points": []}
     t_start = time.time()
-    print(f"\n--- MoE Fair Baseline: lora_bsz{batch_size} (lr={lr}, targets={targets}) ---", flush=True)
+    print(f"\n--- MoE Fair Baseline: lora_bsz{batch_size} (lr={lr}, targets={target_leaves}, n_mods={len(targets)}) ---", flush=True)
 
     seen = 0
     next_cp_idx = 0
@@ -862,6 +867,7 @@ def main():
     ap.add_argument("--n-train", type=int, default=1000)
     ap.add_argument("--checkpoints", default="100,250,500,1000")
     ap.add_argument("--steps-per-fact", type=int, default=3)
+    ap.add_argument("--step-scale", type=float, default=0.40, help="Frobenius trust-region step scale (use ~1.0 for double-RMSNorm Gemma-4)")
     ap.add_argument("--eval-paraphrase", action="store_true", default=True)
     ap.add_argument("--dry-check", action="store_true", help="Run 5s live shape/grad/undo verification and exit")
     ap.add_argument(
@@ -908,6 +914,9 @@ def main():
 
     mmlu_items = load_stratified_mmlu(per_subject=5)
     wt_val_ids = load_wt_val(tok, n_chunks=48, seqlen=256)
+    if is_gemma and tok.bos_token_id is not None:
+        bos_col = torch.full((wt_val_ids.shape[0], 1), tok.bos_token_id, dtype=wt_val_ids.dtype)
+        wt_val_ids = torch.cat([bos_col, wt_val_ids[:, :-1]], dim=1)
 
     prev_trajs = []
     base_eval = None
@@ -966,11 +975,12 @@ def main():
         return False
 
     # Trajectory registry (runs in exact requested order; auto-skips completed ones on resume)
+    sc = float(args.step_scale)
     registry = {
-        "wonm_global":      ("wonm", ("wonm_moe",       "global",    "full", 0.40, 256, 1,   0.85, 1.0)),
-        "wonm_per_layer":   ("wonm", ("wonm_moe",       "per_layer", "full", 0.40, 256, 1,   0.85, 1.0)),
-        "static_idf":       ("wonm", ("static_idf",     "global",    "full", 0.40, 256, 999, 1.0,  1.0)),
-        "sparse_rand_wo":   ("wonm", ("sparse_rand_wo", "global",    "full", 0.40, 256, 1,   1.0,  1.0)),
+        "wonm_global":      ("wonm", ("wonm_moe",       "global",    "full", sc, 256, 1,   0.85, 1.0)),
+        "wonm_per_layer":   ("wonm", ("wonm_moe",       "per_layer", "full", sc, 256, 1,   0.85, 1.0)),
+        "static_idf":       ("wonm", ("static_idf",     "global",    "full", sc, 256, 999, 1.0,  1.0)),
+        "sparse_rand_wo":   ("wonm", ("sparse_rand_wo", "global",    "full", sc, 256, 1,   1.0,  1.0)),
         "lora_bsz8_1.5e-4": ("lora", (8, 1.5e-4)),
         "lora_bsz8_5e-5":   ("lora", (8, 5e-5)),
         "lora_bsz1_2e-5":   ("lora", (1, 2e-5)),

@@ -7,7 +7,7 @@ authors:
     given-names: "Mustafa"
     affiliation: "Independent Researcher"
     orcid: "https://orcid.org/0009-0006-7874-8328"
-version: "0.2.0"
+version: "1.0.0"
 date-released: "2026-12-02"
 license: "MIT"
 repository-code: "https://github.com/mustafa-sec/wonm"
