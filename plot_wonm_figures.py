@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Auto-Figure Generator for WONM (Write-Once Native Memory) Paper.
-Reads archived JSON results in /Users/mustafa/Projects/lab/cl-breakthrough/results/
+Reads archived JSON results in results/
 and generates crisp publication-ready PNG + PDF figures in cl-breakthrough/figures/.
 Automatically detects and plots 1,000-fact horizon and MoE scaling curves once available!
 """
@@ -13,7 +13,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-BASE_DIR = "/Users/mustafa/Projects/lab/cl-breakthrough"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 RES_DIR = os.path.join(BASE_DIR, "results")
 OUT_DIR = os.path.join(BASE_DIR, "figures")
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -169,78 +169,98 @@ def fig2_crossformat():
 def fig3_horizon1000():
     matches = sorted(glob.glob(os.path.join(RES_DIR, "v4_horizon1000_*.json")))
     if not matches:
-        print("Skipping fig3_horizon1000 (waiting for agy-fortress-lab task-1959 to land JSON)")
+        print("Skipping fig3_horizon1000 (no v4_horizon1000 JSON found)")
         return
     data = json.load(open(matches[0]))
     v5_matches = sorted(glob.glob(os.path.join(RES_DIR, "v5_capacity_law_1000_*.json")))
     v5 = json.load(open(v5_matches[0])) if v5_matches else None
+    v6_matches = sorted(glob.glob(os.path.join(RES_DIR, "v6_horizon_fix_*.json")))
+    v6 = json.load(open(v6_matches[0])) if v6_matches else None
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 4.4))
-    palette = {
-        "lora": ("#f08c00", "s", "--"),
-        "full_ft": ("#e03131", "X", ":"),
-        "static_idf": ("#7950f2", "D", "-."),
-        "sparse_rand_wo": ("#868e96", "^", "--"),
-        "wonm_c1": ("#94d82d", "o", "--"),
-        "wonm_c2": ("#74c0fc", "*", "--"),
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.9))
+    v4_keep = {
+        "full_ft":        ("#e03131", "X", ":",  "Full-FT (5e-6)"),
+        "lora":           ("#f08c00", "s", "--", "LoRA r=16 (2e-5)"),
+        "static_idf":     ("#868e96", "D", "-.", "Static-IDF (c=999)"),
+        "sparse_rand_wo": ("#adb5bd", "^", ":",  "Random WO (c=1)"),
+        "wonm_c1":        ("#e64980", "o", "--", "WONM k=256, c=1 (86% fill cliff)"),
     }
     for traj in data.get("trajectories", []):
         pts = traj.get("points", [])
         if not pts:
             continue
         m = traj["method"]
-        # Skip extreme collapse LoRA 5e-5 if 2e-5 exists to keep plot clean when v5 is present
-        if v5 and m == "lora" and traj.get("scale", 0) >= 4e-5:
+        if m not in v4_keep:
             continue
-        col, mk, ls = palette.get(m, ("#222", "o", "-"))
-        if m == "wonm_c1":
-            lbl = f"WONM k={traj['top_k']}, c=1 (86% fill@1k)"
-        elif m == "wonm_c2":
-            lbl = f"WONM k={traj['top_k']}, c=2 (43% fill@1k)"
-        else:
-            lbl = f"{m} (s={traj['scale']}, k={traj['top_k']})" if traj["top_k"] else f"{m} (lr={traj['scale']})"
+        # Keep only best LoRA (2e-5) and primary WONM k=256 cliff (s=0.25) to prevent duplicate labels
+        if m == "lora" and traj.get("scale", 0) >= 4e-5:
+            continue
+        if m == "wonm_c1" and traj.get("scale", 0) > 0.30:
+            continue
+        col, mk, ls, lbl = v4_keep[m]
         xs = [p["n_seen"] for p in pts]
-        ax1.plot(xs, [p["new_f1"] for p in pts], marker=mk, linestyle=ls, color=col, lw=1.8, alpha=0.85, label=lbl)
-        ax2.plot(xs, [p["known_f1"] for p in pts], marker=mk, linestyle=ls, color=col, lw=1.8, alpha=0.85, label=lbl)
+        ax1.plot(xs, [p["new_f1"] for p in pts], marker=mk, linestyle=ls, color=col, lw=1.7, ms=5.0, alpha=0.88, label=lbl)
+        ax2.plot(xs, [p["known_f1"] for p in pts], marker=mk, linestyle=ls, color=col, lw=1.7, ms=5.0, alpha=0.88, label=lbl)
 
     if v5:
         v5_styles = {
-            "wonm_k128_c1_s025": ("#2b8a3e", "o", "-", "WONM k=128, c=1, s=0.25 (43% fill)"),
-            "wonm_k128_c1_s035": ("#1971c2", "P", "-", "WONM k=128, c=1, s=0.35 (43% fill)"),
-            "wonm_k64_c1_s025":  ("#0b7285", "v", "-", "WONM k=64, c=1, s=0.25 (21.5% fill)"),
-            "wonm_k256_c4_s025": ("#e64980", "*", "-", "WONM k=256, c=4, s=0.25 (21.5% cap)"),
+            "wonm_k64_c1_s025":  ("#0b7285", "v", "-", "WONM k=64, c=1 (21.5% fill: -4.0% Known)"),
+            "wonm_k128_c1_s025": ("#2b8a3e", "o", "-", "WONM k=128, c=1 (43% fill: 80.9% NEW)"),
+            "wonm_k256_c4_s025": ("#1971c2", "*", "-", "WONM k=256, c=4 (21.5% cap: 83.1% NEW)"),
         }
         for traj in v5.get("trajectories", []):
+            name = traj["name"]
+            if name not in v5_styles:
+                continue
             pts = traj.get("points", [])
             if not pts:
                 continue
-            name = traj["name"]
-            col, mk, ls, lbl = v5_styles.get(name, ("#111", "o", "-", name))
+            col, mk, ls, lbl = v5_styles[name]
             xs = [p["n_seen"] for p in pts]
-            ax1.plot(xs, [p["new_f1"] for p in pts], marker=mk, linestyle=ls, color=col, lw=2.4, label=lbl)
-            ax2.plot(xs, [p["known_f1"] for p in pts], marker=mk, linestyle=ls, color=col, lw=2.4, label=lbl)
+            ax1.plot(xs, [p["new_f1"] for p in pts], marker=mk, linestyle=ls, color=col, lw=2.4, ms=6.2, label=lbl)
+            ax2.plot(xs, [p["known_f1"] for p in pts], marker=mk, linestyle=ls, color=col, lw=2.4, ms=6.2, label=lbl)
+
+    if v6:
+        v6_styles = {
+            "softdecay_perlayer_k256": ("#7950f2", "P", "-",  "WONM k=256 Soft-Rollover (alpha=10)"),
+            "clipped_global_k256_c1":  ("#5c940d", "d", "-.", "WONM k=256 Clipped+RMS (92.3% @ 250)"),
+        }
+        for traj in v6.get("trajectories", []):
+            name = traj.get("config", {}).get("name", "")
+            if name not in v6_styles:
+                continue
+            pts = traj.get("points", [])
+            if not pts:
+                continue
+            col, mk, ls, lbl = v6_styles[name]
+            xs = [p["n_seen"] for p in pts]
+            ax1.plot(xs, [p["new_f1"] for p in pts], marker=mk, linestyle=ls, color=col, lw=2.0, ms=5.5, alpha=0.92, label=lbl)
+            ax2.plot(xs, [p["known_f1"] for p in pts], marker=mk, linestyle=ls, color=col, lw=2.0, ms=5.5, alpha=0.92, label=lbl)
 
     ax1.set_xlabel("Sequential Unknown Facts Streamed (Zero Replay)")
     ax1.set_ylabel("Cumulative New Fact Recall (F1 %)")
     ax1.set_title("1,000-Fact Horizon: Plasticity & Capacity Law")
     ax1.set_ylim(-2, 100)
-    ax1.legend(loc="best", fontsize=7.0, framealpha=0.92)
+    ax1.set_xticks([100, 250, 500, 750, 1000])
 
     ax2.set_xlabel("Sequential Unknown Facts Streamed (Zero Replay)")
     ax2.set_ylabel("Held-Out Known TriviaQA Retention (F1 %)")
     ax2.set_title("1,000-Fact Horizon: Stability (Known Retention)")
     ax2.set_ylim(0, 103)
+    ax2.set_xticks([100, 250, 500, 750, 1000])
     ax2.axhline(data["base"]["known_f1"], color="#222", linestyle=":", lw=1.0, alpha=0.6)
-    ax2.legend(loc="best", fontsize=7.0, framealpha=0.92)
+    ax2.text(110, data["base"]["known_f1"] + 0.8, f"Base Known ({data['base']['known_f1']:.1f}%)", fontsize=7.5, color="#444")
 
-    fig.tight_layout()
+    handles, labels = ax1.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=7.6, frameon=True, framealpha=0.95, bbox_to_anchor=(0.5, 0.01))
+    fig.tight_layout(rect=[0, 0.16, 1, 1], w_pad=2.0)
     save_both(fig, "fig3_wonm_horizon1000")
 
 
 def fig4_moe_scaling():
     matches = sorted(glob.glob(os.path.join(RES_DIR, "wonm_moe_*.json")))
     if not matches:
-        print("Skipping fig4_moe_scaling (waiting for agy-fortress-lab wonm_moe.py to run)")
+        print("Skipping fig4_moe_scaling (no wonm_moe JSON found)")
         return
     for mp in matches:
         data = json.load(open(mp))

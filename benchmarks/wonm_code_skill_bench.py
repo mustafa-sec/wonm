@@ -18,7 +18,7 @@ Design:
     AND retention on real HumanEval coding tasks + MMLU + WikiText PPL!
 
 Run `--self-test` locally on CPU to verify 20/20 reference solutions pass all unit tests!
-Run on Spark GPU after `agy-fortress-lab` finishes active jobs:
+Usage on GPU:
   python3 wonm_code_skill_bench.py --model Qwen/Qwen3-4B --workdir /workspace/cl-breakthrough
 """
 import argparse

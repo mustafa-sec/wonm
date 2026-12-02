@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Fortress Continual Learning Benchmark v2 (cl_bench_v2.py)
+WONM Continual Learning Benchmark v2 (cl_bench_v2.py)
 Strict zero-replay sequential continual learning Pareto suite with:
   1. Zero-format-bias forgetting metrics:
        - MMLU (N=285 stratified across all 57 subjects, exact 4-way logprob accuracy)

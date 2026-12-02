@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Fortress Lab — WONM Reviewer-Proof Red-Team Verification Suite (wonm_redteam_audit.py)
+WONM Reviewer-Proof Red-Team Verification Suite (wonm_redteam_audit.py)
 
 Standalone verification harness designed to stress-test Write-Once Native Memory (WONM)
 against the 5 primary NeurIPS / ICLR / HN peer-reviewer objections WITHOUT modifying any
@@ -38,7 +38,7 @@ active experiment scripts:
        and zero-truncation GSM8K (--gsm-n 128, max_new_tokens=512). Works on any standard HF
        SwiGLU / GeGLU / ReLU^2 dense CausalLM (Qwen3, Llama-3, Gemma, Mistral).
 
-Usage on Spark (run AFTER agy-fortress-lab finishes active jobs):
+Usage:
   python3 wonm_redteam_audit.py --model Qwen/Qwen3-4B --suite all --n-train 100 --seed 42
 """
 import argparse

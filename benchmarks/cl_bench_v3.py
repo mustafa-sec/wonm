@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Fortress Continual Learning Suite v3: Write-Once Native Activation Memory (WONM-Act)
+WONM Continual Learning Suite v3: Write-Once Native Activation Memory (WONM-Act)
 Maps the complete Pareto frontier & causal ablations of Activation-Specificity
 Native Sparse Neuron Memory Finetuning, PLUS Cross-Format (Declarative -> Chat QA)
 generalization proof!

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wonm"
-version = "0.1.0"
+version = "0.2.0"
 description = "Write-Once Native Memory (WONM): Zero-forgetting continual learning natively inside standard pretrained LLMs and MoEs."
 readme = "README.md"
 license = { text = "MIT" }
