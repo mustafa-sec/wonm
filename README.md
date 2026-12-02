@@ -119,21 +119,30 @@ Adding **per-layer RMS-scaled clipped trust-region steps** (`v6_horizon_fix`) fu
 
 ---
 
-## 2. 3-Seed Statistical Variance Suite (`Qwen/Qwen3-4B`, `N=100`, `MMLU-570`)
+## 2. 2-Family 3-Seed Statistical Verification (`Qwen/Qwen3-4B` & `SmolLM2-1.7B`, `N=100`, `MMLU-570`)
 
-Across 3 independent stream permutations (`seeds 42, 43, 44`, `results/multiseed_3x_qwen_qwen3-4b.json`, base Known `97.2%`, MMLU-570 `70.5%`, WikiText PPL `19.96`):
+Across 3 independent stream permutations (`seeds 42, 43, 44`, `results/multiseed_v2_3x_*.json`, `benchmarks/wonm_multiseed_v2.py`) with faithful sparse-indexed AdamW LiT (`arXiv:2611.41224`), `Early-25 / Late-25` recall, and FP32-delta weight-RMS-scaled `DenseWONM`:
 
-| Method (`N = 100`, 3 seeds) | New F1 (`mean +/- std`) | Known Forgetting (`%`) | MMLU-570 (`70.5%` base) | Exact WikiText KL |
-| :--- | :---: | :---: | :---: | :---: |
-| LoRA `r=16` (`bsz=1, lr=2e-5`) | `39.2 +/- 2.1%` | `16.9 +/- 4.8%` | `70.2 +/- 0.8%` | `0.0189 +/- 0.0030` |
-| LoRA `r=16` (`mb=8, lr=1e-4`) | `62.8 +/- 3.4%` | `25.2 +/- 6.1%` | `69.2 +/- 1.2%` | `0.0370 +/- 0.0028` |
-| Random Write-Once (`k=512, c=1`) | `26.0 +/- 8.4%` | `38.2 +/- 20.1%` | `60.6 +/- 14.0%` | `0.3284 +/- 0.3067` |
-| Static WikiText-IDF (`k=512, c=999`) | `81.6 +/- 4.0%` | `13.4 +/- 4.7%` | `70.7 +/- 0.8%` | `0.0018 +/- 0.0001` |
-| **WONM Global (`k=256, c=1`)** | `79.6 +/- 2.2%` | **`2.7 +/- 0.8%`** | `70.6 +/- 0.4%` | **`0.0019 +/- 0.0001`** |
-| **WONM Global (`k=512, c=1`)** | **`86.0 +/- 0.0%`** | `2.9 +/- 0.5%` | `70.5 +/- 0.3%` | **`0.0019 +/- 0.0002`** |
-| **WONM Per-Layer (`k=512, c=1`)** | `84.5 +/- 2.0%` | `4.5 +/- 1.3%` | **`70.8 +/- 0.3%`** | `0.0022 +/- 0.0002` |
+| Model (Family) | Method (`N = 100`, 3 seeds) | New F1 (`mean +/- std`) | E25 / L25 (`%`) | Known Forgetting (`%`) | MMLU-570 (`%`) | Exact WikiText KL |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `Qwen3-4B` (Qwen) | LoRA `r=16` (`bsz=1, lr=2e-5`) | `40.5 +/- 0.6%` | `48.9 / 48.7` | `16.0 +/- 4.7%` | `70.1 +/- 0.9%` | `0.0182 +/- 0.0027` |
+| `Qwen3-4B` (Qwen) | LoRA `r=16` (`mb=8, lr=1e-4`) | `63.7 +/- 1.1%` | `70.9 / 65.3` | `27.0 +/- 4.4%` | `70.2 +/- 0.3%` | `0.0364 +/- 0.0015` |
+| `Qwen3-4B` (Qwen) | LiT AdamW (`lr=3e-4`) | `49.7 +/- 1.9%` | `64.0 / 53.3` | `13.8 +/- 4.7%` | **`71.2 +/- 0.3%`** | `0.0147 +/- 0.0159` |
+| `Qwen3-4B` (Qwen) | LiT AdamW (`lr=1e-3`) | `61.9 +/- 3.3%` | `55.0 / 61.8` | `23.9 +/- 8.9%` | `70.8 +/- 1.3%` | `0.0404 +/- 0.0208` |
+| `Qwen3-4B` (Qwen) | Random Write-Once (`k=512, c=1`) | `25.4 +/- 9.6%` | `28.0 / 35.6` | `26.7 +/- 13.7%` | `70.7 +/- 0.5%` | `0.0200 +/- 0.0176` |
+| `Qwen3-4B` (Qwen) | Static WikiText-IDF (`k=512, c=999`) | `84.0 +/- 4.6%` | `77.1 / 88.0` | `16.1 +/- 2.5%` | `70.0 +/- 0.6%` | **`0.0015 +/- 0.0000`** |
+| `Qwen3-4B` (Qwen) | **WONM Global (`k=256, c=1`)** | `86.8 +/- 2.1%` | `89.3 / 86.7` | **`2.6 +/- 0.3%`** | `70.4 +/- 0.3%` | `0.0017 +/- 0.0000` |
+| `Qwen3-4B` (Qwen) | **WONM Global (`k=512, c=1`)** | **`89.5 +/- 3.0%`** | **`91.5 / 88.0`** | `4.5 +/- 0.7%` | `70.3 +/- 0.0%` | `0.0017 +/- 0.0000` |
+| `Qwen3-4B` (Qwen) | **WONM Per-Layer (`k=512, c=1`)** | `88.6 +/- 1.6%` | `89.2 / 86.7` | `5.6 +/- 2.3%` | `70.1 +/- 0.3%` | `0.0018 +/- 0.0001` |
+| `SmolLM2-1.7B` (Llama) | LoRA `r=16` (`mb=8, lr=1e-4`) | `27.2 +/- 0.5%` | `24.9 / 28.2` | `12.6 +/- 2.2%` | **`46.3 +/- 0.4%`** | `0.0062 +/- 0.0000` |
+| `SmolLM2-1.7B` (Llama) | LiT AdamW (`lr=1e-3`) | `44.2 +/- 2.9%` | `39.0 / 43.1` | `12.5 +/- 3.6%` | `45.6 +/- 1.1%` | `0.0053 +/- 0.0021` |
+| `SmolLM2-1.7B` (Llama) | Random Write-Once (`k=512, c=1`) | `61.8 +/- 15.1%` | `46.4 / 75.6` | `25.8 +/- 6.6%` | `38.9 +/- 8.7%` | `0.1012 +/- 0.0953` |
+| `SmolLM2-1.7B` (Llama) | Static WikiText-IDF (`k=512, c=999`) | `92.7 +/- 2.0%` | `89.8 / 97.7` | `23.6 +/- 6.5%` | `42.8 +/- 1.2%` | `0.0049 +/- 0.0011` |
+| `SmolLM2-1.7B` (Llama) | **WONM Global (`k=256, c=1`)** | **`99.0 +/- 1.0%`** | **`100.0 / 100.0`** | `12.4 +/- 2.3%` | `44.3 +/- 2.2%` | `0.0025 +/- 0.0001` |
+| `SmolLM2-1.7B` (Llama) | **WONM Global (`k=512, c=1`)** | **`99.0 +/- 0.0%`** | **`100.0 / 100.0`** | **`12.3 +/- 2.5%`** | `44.2 +/- 1.5%` | **`0.0024 +/- 0.0000`** |
+| `SmolLM2-1.7B` (Llama) | **WONM Per-Layer (`k=512, c=1`)** | **`99.0 +/- 0.0%`** | **`100.0 / 100.0`** | `12.4 +/- 0.8%` | `44.5 +/- 1.8%` | `0.0027 +/- 0.0000` |
 
-`WONM Global (k=512)` achieves **8.7x less forgetting** (`2.9%` vs `25.2%`) and **19.5x lower exact WikiText KL** (`0.0019` vs `0.0370`) than mini-batch LoRA (`mb=8`), with `+23.2 pp` higher new-fact recall and near-zero run-to-run variance (`std = 0.04%`).
+On `Qwen3-4B` (base Known `97.2%`, MMLU-570 `70.53%`), `WONM Global (k=256)` achieves **10.4x less forgetting** than mini-batch LoRA (`2.6%` vs `27.0%`) and **9.2x less forgetting** than faithful AdamW LiT (`23.9%`) at **21.4x to 23.8x lower exact WikiText KL** (`0.0017` vs `0.0364` / `0.0404`), while `WONM Global (k=512)` reaches **89.5 +/- 3.0% New F1** (`91.5%` Early-25). On Llama-family `SmolLM2-1.7B` (base Known `97.2%`, MMLU-570 `44.04%`), `WONM Global (k=512)` reaches **99.0 +/- 0.0% New F1** (`100.0%` E25 / L25, `KL = 0.0024`) vs `27.2%` LoRA-mb8 and `44.2%` AdamW LiT.
 
 ---
 
@@ -201,7 +210,7 @@ Scaling sparse step budgets relative to layer `W_down` RMS and accumulating spar
 - [x] CPU mathematical, edge-case, checkpoint roundtrip, and multi-layer exact MoE gradient verification (`tests/test_wonm.py`: 39/39 tests passing, `< 1e-6` multi-layer step-2 grad diff in `out_in` and `in_out`)
 - [x] 60-second standalone demo (`demo_wonm.py --cpu-smoke` and `--model Qwen/Qwen3-4B`)
 - [x] 1,000-fact zero-replay horizon, Memory Capacity Law, and Horizon Fix on `Qwen/Qwen3-4B` (`results/v4_horizon1000_*`, `v5_capacity_law_1000_*`, `v6_horizon_fix_*`)
-- [x] 3-seed statistical variance suite on `Qwen/Qwen3-4B` (`results/multiseed_3x_qwen_qwen3-4b.json`)
+- [x] 2-family 3-seed statistical verification with faithful AdamW LiT + E25/L25 on `Qwen/Qwen3-4B` and `SmolLM2-1.7B` (`results/multiseed_v2_3x_*.json`, `benchmarks/wonm_multiseed_v2.py`)
 - [x] Raw Document-to-QA (`SG-WONM` / `SC-WONM` vs. `SEAL-LoRA`) and Latent 2-Hop Composition across 4 models and 2 families (`Qwen2.5-0.5B`, `SmolLM2-1.7B`, `Qwen3-1.7B`, `Qwen3-4B`)
 - [x] 34-run Red-Team Audit (`results/redteam_audit_qwen_qwen3-4b_n100_s42.json`): mini-batch LoRA, L2-SP, LiT (`arXiv:2611.41224`), dense null-space, zero-overlap paraphrase QA, and raw Wikipedia Document-to-QA
 - [x] 24/24 zero-leakage synthetic Python SDK benchmark harness self-test (`benchmarks/wonm_code_skill_v2.py --self-test`)
